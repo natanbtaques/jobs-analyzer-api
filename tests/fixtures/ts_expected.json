@@ -1,0 +1,1448 @@
+{
+  "pleno-react-remote": {
+    "brazil": {
+      "score": 199,
+      "track": "fullstack",
+      "frontendScore": 69,
+      "backendScore": 10,
+      "matchedKeywords": [
+        {
+          "keyword": "desenvolvedor frontend",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Next.js",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Tailwind",
+          "location": "description",
+          "weight": 3,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Redux",
+          "location": "description",
+          "weight": 3,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Storybook",
+          "location": "description",
+          "weight": 3,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Jest",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "title",
+          "weight": 20,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 194,
+      "track": "fullstack",
+      "frontendScore": 69,
+      "backendScore": 10,
+      "matchedKeywords": [
+        {
+          "keyword": "desenvolvedor frontend",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Next.js",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Tailwind",
+          "location": "description",
+          "weight": 3,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Redux",
+          "location": "description",
+          "weight": 3,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Storybook",
+          "location": "description",
+          "weight": 3,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Jest",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "title",
+          "weight": 20,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "pl-title-fullstack-node": {
+    "brazil": {
+      "score": 183,
+      "track": "fullstack",
+      "frontendScore": 40,
+      "backendScore": 23,
+      "matchedKeywords": [
+        {
+          "keyword": "full stack",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "desenvolvedor fullstack",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Node.js",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "NestJS",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "PostgreSQL",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Docker",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "AWS",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "CI/CD",
+          "location": "description",
+          "weight": 1,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 173,
+      "track": "fullstack",
+      "frontendScore": 40,
+      "backendScore": 23,
+      "matchedKeywords": [
+        {
+          "keyword": "full stack",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "desenvolvedor fullstack",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Node.js",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "NestJS",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "PostgreSQL",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Docker",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "AWS",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "CI/CD",
+          "location": "description",
+          "weight": 1,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "pl-sql-not-pleno": {
+    "brazil": {
+      "score": 89,
+      "track": "fullstack",
+      "frontendScore": 25,
+      "backendScore": 4,
+      "matchedKeywords": [
+        {
+          "keyword": "SQL",
+          "location": "title",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "JavaScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "SQL",
+          "location": "description",
+          "weight": 1,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 5,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 139,
+      "track": "fullstack",
+      "frontendScore": 25,
+      "backendScore": 4,
+      "matchedKeywords": [
+        {
+          "keyword": "SQL",
+          "location": "title",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "JavaScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "SQL",
+          "location": "description",
+          "weight": 1,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 5,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "hybrid-in-title": {
+    "brazil": null,
+    "international": null
+  },
+  "hybrid-schedule-description": {
+    "brazil": null,
+    "international": null
+  },
+  "hybrid-apps-mobile-tech": {
+    "brazil": {
+      "score": 158,
+      "track": "frontend",
+      "frontendScore": 38,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "desenvolvedor mobile",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React Native",
+          "location": "description",
+          "weight": 5,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Expo",
+          "location": "description",
+          "weight": 3,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 153,
+      "track": "frontend",
+      "frontendScore": 38,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "desenvolvedor mobile",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React Native",
+          "location": "description",
+          "weight": 5,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Expo",
+          "location": "description",
+          "weight": 3,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "flexible-model-choice": {
+    "brazil": {
+      "score": 156,
+      "track": "fullstack",
+      "frontendScore": 20,
+      "backendScore": 16,
+      "matchedKeywords": [
+        {
+          "keyword": "engenheiro de software",
+          "location": "title",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Python",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "FastAPI",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 151,
+      "track": "fullstack",
+      "frontendScore": 20,
+      "backendScore": 16,
+      "matchedKeywords": [
+        {
+          "keyword": "engenheiro de software",
+          "location": "title",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Python",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "FastAPI",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "home-city-onsite": {
+    "brazil": {
+      "score": 92,
+      "track": "frontend",
+      "frontendScore": 32,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "desenvolvedor frontend",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "HTML",
+          "location": "description",
+          "weight": 1,
+          "track": "frontend"
+        },
+        {
+          "keyword": "CSS",
+          "location": "description",
+          "weight": 1,
+          "track": "frontend"
+        },
+        {
+          "keyword": "JavaScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 142,
+      "track": "frontend",
+      "frontendScore": 32,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "desenvolvedor frontend",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "HTML",
+          "location": "description",
+          "weight": 1,
+          "track": "frontend"
+        },
+        {
+          "keyword": "CSS",
+          "location": "description",
+          "weight": 1,
+          "track": "frontend"
+        },
+        {
+          "keyword": "JavaScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "gig-platform": {
+    "brazil": {
+      "score": 40,
+      "track": "fullstack",
+      "frontendScore": 50,
+      "backendScore": 10,
+      "matchedKeywords": [
+        {
+          "keyword": "React developer",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Node.js",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "title",
+          "weight": 20,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 60,
+      "track": "fullstack",
+      "frontendScore": 50,
+      "backendScore": 10,
+      "matchedKeywords": [
+        {
+          "keyword": "React developer",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Node.js",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "title",
+          "weight": 20,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "off-stack-title-java": {
+    "brazil": null,
+    "international": null
+  },
+  "off-stack-title-dotnet": {
+    "brazil": null,
+    "international": null
+  },
+  "fullstack-java-description": {
+    "brazil": null,
+    "international": null
+  },
+  "fullstack-java-or-node": {
+    "brazil": {
+      "score": 170,
+      "track": "fullstack",
+      "frontendScore": 40,
+      "backendScore": 10,
+      "matchedKeywords": [
+        {
+          "keyword": "full stack",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "desenvolvedor fullstack",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Node.js",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 165,
+      "track": "fullstack",
+      "frontendScore": 40,
+      "backendScore": 10,
+      "matchedKeywords": [
+        {
+          "keyword": "full stack",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "desenvolvedor fullstack",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Node.js",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "backend-only-node": {
+    "brazil": {
+      "score": 115,
+      "track": "backend",
+      "frontendScore": 0,
+      "backendScore": 45,
+      "matchedKeywords": [
+        {
+          "keyword": "backend developer",
+          "location": "title",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "Node.js",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "NestJS",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "PostgreSQL",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Redis",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Docker",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Kafka",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Jest",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        }
+      ]
+    },
+    "international": {
+      "score": 110,
+      "track": "backend",
+      "frontendScore": 0,
+      "backendScore": 45,
+      "matchedKeywords": [
+        {
+          "keyword": "backend developer",
+          "location": "title",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "Node.js",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "NestJS",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "PostgreSQL",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Redis",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Docker",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Kafka",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Jest",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        }
+      ]
+    }
+  },
+  "off-role-sharepoint": {
+    "brazil": null,
+    "international": null
+  },
+  "off-role-intern": {
+    "brazil": null,
+    "international": null
+  },
+  "years-required-6plus": {
+    "brazil": null,
+    "international": null
+  },
+  "years-range-ok": {
+    "brazil": {
+      "score": 90,
+      "track": "frontend",
+      "frontendScore": 30,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "frontend engineer",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 140,
+      "track": "frontend",
+      "frontendScore": 30,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "frontend engineer",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "pcd-exclusive": {
+    "brazil": null,
+    "international": null
+  },
+  "pcd-open": {
+    "brazil": {
+      "score": 150,
+      "track": "frontend",
+      "frontendScore": 30,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "desenvolvedor frontend",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 145,
+      "track": "frontend",
+      "frontendScore": 30,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "desenvolvedor frontend",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "residency-abroad": {
+    "brazil": null,
+    "international": null
+  },
+  "us-work-auth": {
+    "brazil": null,
+    "international": null
+  },
+  "us-location-no-signal": {
+    "brazil": {
+      "score": 105,
+      "track": "frontend",
+      "frontendScore": 40,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "frontend engineer",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Next.js",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 60,
+      "track": "frontend",
+      "frontendScore": 40,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "frontend engineer",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Next.js",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "latam-open": {
+    "brazil": {
+      "score": 125,
+      "track": "fullstack",
+      "frontendScore": 50,
+      "backendScore": 10,
+      "matchedKeywords": [
+        {
+          "keyword": "React developer",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Node.js",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "title",
+          "weight": 20,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 230,
+      "track": "fullstack",
+      "frontendScore": 50,
+      "backendScore": 10,
+      "matchedKeywords": [
+        {
+          "keyword": "React developer",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Node.js",
+          "location": "description",
+          "weight": 10,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "title",
+          "weight": 20,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "foreign-onsite": {
+    "brazil": null,
+    "international": null
+  },
+  "bogota-accent-boundary": {
+    "brazil": {
+      "score": 30,
+      "track": "frontend",
+      "frontendScore": 30,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "frontend developer",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 30,
+      "track": "frontend",
+      "frontendScore": 30,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "frontend developer",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "react-chemical": {
+    "brazil": null,
+    "international": null
+  },
+  "no-keywords": {
+    "brazil": null,
+    "international": null
+  },
+  "below-min-score": {
+    "brazil": null,
+    "international": {
+      "score": 52,
+      "track": "fullstack",
+      "frontendScore": 1,
+      "backendScore": 1,
+      "matchedKeywords": [
+        {
+          "keyword": "HTML",
+          "location": "description",
+          "weight": 1,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Linux",
+          "location": "description",
+          "weight": 1,
+          "track": "backend"
+        }
+      ]
+    }
+  },
+  "nbsp-and-uppercase-accents": {
+    "brazil": {
+      "score": 105,
+      "track": "frontend",
+      "frontendScore": 45,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "desenvolvedor frontend",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "frontend engineer",
+          "location": "description",
+          "weight": 5,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Next.js",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 125,
+      "track": "frontend",
+      "frontendScore": 45,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "desenvolvedor frontend",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "frontend engineer",
+          "location": "description",
+          "weight": 5,
+          "track": "frontend"
+        },
+        {
+          "keyword": "Next.js",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "llm-and-testing": {
+    "brazil": {
+      "score": 95,
+      "track": "fullstack",
+      "frontendScore": 20,
+      "backendScore": 15,
+      "matchedKeywords": [
+        {
+          "keyword": "full stack",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "LLM",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Cypress",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Testing Library",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Python",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "FastAPI",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    },
+    "international": {
+      "score": 145,
+      "track": "fullstack",
+      "frontendScore": 20,
+      "backendScore": 15,
+      "matchedKeywords": [
+        {
+          "keyword": "full stack",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "LLM",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Cypress",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Testing Library",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "Python",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "FastAPI",
+          "location": "description",
+          "weight": 3,
+          "track": "backend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  },
+  "spanish-required": {
+    "brazil": null,
+    "international": {
+      "score": 40,
+      "track": "frontend",
+      "frontendScore": 50,
+      "backendScore": 0,
+      "matchedKeywords": [
+        {
+          "keyword": "React developer",
+          "location": "title",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "TypeScript",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "title",
+          "weight": 20,
+          "track": "frontend"
+        },
+        {
+          "keyword": "React",
+          "location": "description",
+          "weight": 10,
+          "track": "frontend"
+        }
+      ]
+    }
+  }
+}

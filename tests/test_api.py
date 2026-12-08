@@ -1,0 +1,292 @@
+import uuid
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from app.config import Settings
+from app.main import create_app
+from tests.conftest import FakeOpenRouter
+
+PLENO_JOB: dict[str, Any] = {
+    "title": "Desenvolvedor Front-end Pleno (React)",
+    "company": "Acme Tecnologia",
+    "location": "São Paulo, SP, Brazil",
+    "description": "Vaga 100% remoto. React, TypeScript, Next.js e testes com Jest. Redux, Tailwind e Storybook.",
+    "salary": "R$ 8.000",
+    "url": "https://www.linkedin.com/jobs/view/123",
+}
+HYBRID_JOB: dict[str, Any] = {
+    "title": "Frontend Developer React - Híbrido",
+    "company": "Varejo SA",
+    "location": "São Paulo, SP",
+    "description": "React, TypeScript, JavaScript.",
+}
+
+
+def pleno(n: int, **extra: Any) -> dict[str, Any]:
+    return {**PLENO_JOB, "company": f"Company {n}", "url": f"https://example.com/jobs/{n}", **extra}
+
+
+# --- health ----------------------------------------------------------------
+
+
+async def test_health(client: httpx.AsyncClient) -> None:
+    response = await client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "db": "ok", "ai_enabled": True}
+
+
+async def test_health_reports_database_down() -> None:
+    settings = Settings(database_url="postgresql+psycopg://u:p@127.0.0.1:1/db", api_key="k" * 32)
+    transport = httpx.ASGITransport(app=create_app(settings))
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+        response = await http.get("/health")
+    assert response.status_code == 503
+    assert response.json()["db"] == "error"
+
+
+# --- POST /api/analyze -----------------------------------------------------
+
+
+async def test_analyze_scores_stores_and_runs_ai(
+    client: httpx.AsyncClient, auth: dict[str, str], fake_openrouter: FakeOpenRouter
+) -> None:
+    response = await client.post("/api/analyze", json=PLENO_JOB, headers=auth)
+    assert response.status_code == 201
+    body = response.json()
+    assert body["duplicate"] is False
+    assert body["market"] == "brazil"
+    assert body["qualified"] is True
+    assert body["score"] >= 150
+    assert body["status"] == "new"
+    assert {"rule": "seniority", "points": 60, "reason": "pleno/mid-level"} in body["breakdown"]["adjustments"]
+    assert any(k["keyword"] == "Next.js" for k in body["breakdown"]["keywords"])
+    assert body["ai_analysis"] == {
+        "company": "Acme builds apps.",
+        "role": "Ship features.",
+        "fit": "Strong match.",
+        "flags": "None.",
+        "model": "google/gemini-2.5-flash-lite",
+    }
+    assert fake_openrouter.calls == 1
+
+
+async def test_duplicate_by_url_returns_stored_without_ai(
+    client: httpx.AsyncClient, auth: dict[str, str], fake_openrouter: FakeOpenRouter
+) -> None:
+    first = (await client.post("/api/analyze", json=PLENO_JOB, headers=auth)).json()
+    again = await client.post("/api/analyze", json={**PLENO_JOB, "title": "Changed title"}, headers=auth)
+    assert again.status_code == 200
+    assert again.json()["duplicate"] is True
+    assert again.json()["id"] == first["id"]
+    assert again.json()["title"] == PLENO_JOB["title"]
+    assert fake_openrouter.calls == 1
+
+
+async def test_duplicate_by_title_and_company_without_url(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    job = {k: v for k, v in PLENO_JOB.items() if k != "url"}
+    first = (await client.post("/api/analyze", json=job, headers=auth)).json()
+    upper = {**job, "title": job["title"].upper(), "company": f"  {job['company']} "}
+    again = (await client.post("/api/analyze", json=upper, headers=auth)).json()
+    assert again["duplicate"] is True
+    assert again["id"] == first["id"]
+
+
+async def test_rejected_job_is_stored_without_ai(
+    client: httpx.AsyncClient, auth: dict[str, str], fake_openrouter: FakeOpenRouter
+) -> None:
+    body = (await client.post("/api/analyze", json=HYBRID_JOB, headers=auth)).json()
+    assert body["qualified"] is False
+    assert body["rejection_reason"] == "below_min_score"
+    assert {"rule": "work_modality", "points": -300, "reason": "hybrid (excluded)"} in body["breakdown"]["adjustments"]
+    assert body["ai_analysis"] is None
+    assert fake_openrouter.calls == 0
+
+
+@pytest.mark.parametrize("ai_key", [None])
+async def test_without_openrouter_key_returns_score_only(
+    client: httpx.AsyncClient, auth: dict[str, str], fake_openrouter: FakeOpenRouter
+) -> None:
+    response = await client.post("/api/analyze", json=PLENO_JOB, headers=auth)
+    assert response.status_code == 201
+    assert response.json()["qualified"] is True
+    assert response.json()["ai_analysis"] is None
+    assert fake_openrouter.calls == 0
+
+
+async def test_ai_failure_still_returns_score(
+    client: httpx.AsyncClient, auth: dict[str, str], fake_openrouter: FakeOpenRouter
+) -> None:
+    fake_openrouter.status_code = 502
+    body = (await client.post("/api/analyze", json=PLENO_JOB, headers=auth)).json()
+    assert body["qualified"] is True
+    assert body["ai_analysis"] is None
+
+
+async def test_long_description_is_truncated(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    body = (await client.post("/api/analyze", json={**PLENO_JOB, "description": "x " * 9000}, headers=auth)).json()
+    assert len(body["description"]) == 5000
+
+
+# --- auth and validation -----------------------------------------------------
+
+
+@pytest.mark.parametrize("headers", [{}, {"X-API-Key": "wrong"}])
+async def test_write_endpoints_require_api_key(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
+    assert (await client.post("/api/analyze", json=PLENO_JOB, headers=headers)).status_code == 401
+    assert (await client.post("/api/analyze/batch", json={"jobs": [PLENO_JOB]}, headers=headers)).status_code == 401
+    patch = await client.patch(f"/api/jobs/{uuid.uuid4()}", json={"status": "applied"}, headers=headers)
+    assert patch.status_code == 401
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {**PLENO_JOB, "title": "x" * 301},
+        {**PLENO_JOB, "company": "   "},
+        {**PLENO_JOB, "description": "x" * 20001},
+        {**PLENO_JOB, "url": "javascript:alert(1)"},
+        {**PLENO_JOB, "url": "ftp://example.com/job"},
+        {**PLENO_JOB, "unexpected": "field"},
+        {"company": "Acme"},
+    ],
+)
+async def test_invalid_payloads_are_rejected(
+    client: httpx.AsyncClient, auth: dict[str, str], payload: dict[str, Any]
+) -> None:
+    assert (await client.post("/api/analyze", json=payload, headers=auth)).status_code == 422
+
+
+async def test_blank_url_and_salary_are_treated_as_missing(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    body = (await client.post("/api/analyze", json={**PLENO_JOB, "url": "", "salary": " "}, headers=auth)).json()
+    assert body["url"] is None
+    assert body["salary"] is None
+
+
+async def test_batch_size_is_limited(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    too_many = {"jobs": [pleno(n) for n in range(101)]}
+    assert (await client.post("/api/analyze/batch", json=too_many, headers=auth)).status_code == 422
+    assert (await client.post("/api/analyze/batch", json={"jobs": []}, headers=auth)).status_code == 422
+
+
+async def test_cors_allows_only_configured_origin(client: httpx.AsyncClient) -> None:
+    preflight = {"Access-Control-Request-Method": "POST"}
+    allowed = await client.options("/api/analyze", headers={"Origin": "http://localhost:5173", **preflight})
+    denied = await client.options("/api/analyze", headers={"Origin": "https://evil.example", **preflight})
+    assert allowed.headers.get("access-control-allow-origin") == "http://localhost:5173"
+    assert "access-control-allow-origin" not in denied.headers
+
+
+# --- POST /api/analyze/batch ---------------------------------------------------
+
+
+async def test_batch_runs_ai_only_on_top_five(
+    client: httpx.AsyncClient, auth: dict[str, str], fake_openrouter: FakeOpenRouter
+) -> None:
+    jobs = [pleno(n) for n in range(7)]
+    jobs.append(pleno(0))  # duplicate inside the batch
+    jobs.append(HYBRID_JOB)
+    jobs.append({**pleno(99), "location": "Austin, TX", "title": "Junior Frontend Engineer"})
+
+    response = await client.post("/api/analyze/batch", json={"jobs": jobs}, headers=auth)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["summary"] == {"received": 10, "new": 9, "duplicates": 1, "qualified": 8, "ai_analyzed": 5}
+    assert fake_openrouter.calls == 5
+    results = body["results"]
+    assert [r["duplicate"] for r in results] == [False] * 7 + [True, False, False]
+    assert results[7]["id"] == results[0]["id"]
+    assert results[9]["market"] == "international"
+
+    again = (await client.post("/api/analyze/batch", json={"jobs": jobs[:3]}, headers=auth)).json()
+    assert again["summary"]["new"] == 0
+    assert again["summary"]["duplicates"] == 3
+    assert fake_openrouter.calls == 5
+
+
+# --- GET /api/jobs ---------------------------------------------------------------
+
+
+async def seed(client: httpx.AsyncClient, auth: dict[str, str]) -> list[dict[str, Any]]:
+    jobs = [
+        pleno(1),
+        pleno(2, description="Remoto. React."),
+        {**pleno(3), "location": "Latin America", "title": "Junior React Developer"},
+        HYBRID_JOB,
+    ]
+    response = await client.post("/api/analyze/batch", json={"jobs": jobs}, headers=auth)
+    return response.json()["results"]
+
+
+async def test_list_is_public_ordered_and_hides_rejected(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    await seed(client, auth)
+    body = (await client.get("/api/jobs")).json()
+    assert body["total"] == 3
+    scores = [item["score"] for item in body["items"]]
+    assert scores == sorted(scores, reverse=True)
+    assert all(item["qualified"] for item in body["items"])
+
+    with_rejected = (await client.get("/api/jobs", params={"include_rejected": True})).json()
+    assert with_rejected["total"] == 4
+
+
+async def test_list_filters_and_pagination(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    results = await seed(client, auth)
+    intl = (await client.get("/api/jobs", params={"market": "international"})).json()
+    assert [i["market"] for i in intl["items"]] == ["international"]
+
+    top_score = max(r["score"] for r in results)
+    high = (await client.get("/api/jobs", params={"min_score": top_score})).json()
+    assert high["total"] == 1
+
+    page = (await client.get("/api/jobs", params={"limit": 1, "offset": 1})).json()
+    assert (page["total"], page["limit"], page["offset"], len(page["items"])) == (3, 1, 1, 1)
+
+    await client.patch(f"/api/jobs/{results[0]['id']}", json={"status": "applied"}, headers=auth)
+    applied = (await client.get("/api/jobs", params={"status": "applied"})).json()
+    assert [i["id"] for i in applied["items"]] == [results[0]["id"]]
+
+
+@pytest.mark.parametrize(
+    "params", [{"limit": 0}, {"limit": 101}, {"offset": -1}, {"market": "mars"}, {"status": "done"}]
+)
+async def test_list_rejects_invalid_params(client: httpx.AsyncClient, params: dict[str, Any]) -> None:
+    assert (await client.get("/api/jobs", params=params)).status_code == 422
+
+
+# --- PATCH /api/jobs/{id} ----------------------------------------------------------
+
+
+async def test_patch_updates_status(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    created = (await client.post("/api/analyze", json=PLENO_JOB, headers=auth)).json()
+    response = await client.patch(f"/api/jobs/{created['id']}", json={"status": "ignored"}, headers=auth)
+    assert response.status_code == 200
+    assert response.json()["status"] == "ignored"
+    assert response.json()["updated_at"] >= created["updated_at"]
+
+
+async def test_patch_validation_and_not_found(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    missing = await client.patch(f"/api/jobs/{uuid.uuid4()}", json={"status": "applied"}, headers=auth)
+    assert missing.status_code == 404
+    bad_status = await client.patch(f"/api/jobs/{uuid.uuid4()}", json={"status": "hired"}, headers=auth)
+    assert bad_status.status_code == 422
+    bad_id = await client.patch("/api/jobs/123", json={"status": "applied"}, headers=auth)
+    assert bad_id.status_code == 422
+
+
+async def test_unhandled_errors_do_not_leak_details(app: FastAPI, auth: dict[str, str]) -> None:
+    class Boom:
+        enabled = True
+        model = "m"
+
+        async def analyze_top(self, jobs: object) -> list[None]:
+            raise RuntimeError("secret connection string postgres://user:pass@host")
+
+    app.state.ai = Boom()
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+        response = await http.post("/api/analyze", json=PLENO_JOB, headers=auth)
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal error"}

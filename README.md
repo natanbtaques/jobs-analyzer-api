@@ -1,0 +1,202 @@
+# jobs-analyzer-api
+
+The analysis service of my job scraper. It receives job postings, scores them against my profile, asks an LLM
+for a short analysis of the best ones, and stores everything in PostgreSQL behind a REST API.
+
+The scoring and AI logic were first written in TypeScript inside the scraper
+(`jobs-scraper-ai`, Vercel functions). This project rewrites that logic in Python as a
+separate service. The TypeScript scraper will collect jobs and send them here, and a React dashboard will read
+the results.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    LI[LinkedIn via Apify] --> TS[jobs-scraper-ai<br/>TypeScript scraper]
+    TS -- "POST /api/analyze/batch" --> API[jobs-analyzer-api<br/>FastAPI]
+    API --> SC[core/scoring<br/>keyword tiers, bonuses, penalties]
+    API --> AI[core/ai<br/>OpenRouter, top N only]
+    API --> DB[(PostgreSQL)]
+    UI[React dashboard] -- "GET /api/jobs<br/>PATCH /api/jobs/:id" --> API
+```
+
+| Layer | Path | Responsibility |
+|---|---|---|
+| HTTP | `app/api/` | Routes, Pydantic schemas, API key and DB session dependencies |
+| Domain | `app/core/` | Pure scoring (`scoring/`), OpenRouter client (`ai.py`), pipeline (`analyzer.py`), dedup |
+| Storage | `app/db/` | SQLAlchemy 2.0 async models, repository |
+| Schema | `migrations/` | Alembic migrations |
+| Lambda | `app/lambda_handler.py` | Mangum adapter, ready for AWS Lambda |
+
+### How a job is analyzed
+
+1. **Dedup.** Jobs are matched by URL, or by title + company when there is no URL. A job that is already
+   stored is returned as is (`duplicate: true`), with no re-scoring and no AI call.
+2. **Market.** The location decides `brazil` or `international`, using the same city list as the scraper.
+3. **Score.** Keyword tiers (title and description weights), then bonuses and penalties: remote/hybrid/onsite,
+   seniority by market, gig platforms, work authorization, abroad eligibility, off-stack and off-role titles,
+   candidate requirements, foreign location. Jobs below `MIN_SCORE` (30) are stored with `qualified: false` and a
+   `rejection_reason`. Every response includes a `breakdown` of the keywords and rules that built the score.
+4. **AI.** Within a batch the best 20 Brazil and 20 international jobs are kept, and the top 5 overall get an
+   OpenRouter analysis (company, role, fit, flags). Without `OPENROUTER_API_KEY` this step is skipped.
+
+### Porting notes
+
+The scoring was ported rule by rule and checked against the original. `tests/test_scoring_parity.py`
+compares the Python output with the real TypeScript `scoreJob` on 32 sample jobs × 2 markets: same score,
+track and keywords. To regenerate the expected values (needs the scraper folder next to this one):
+
+```bash
+../jobs-scraper-ai/node_modules/.bin/tsx scripts/export_ts_scores.ts
+```
+
+Things that were not 1:1:
+
+- **Regex semantics.** JavaScript `\b` is ASCII-only (`á` is not a word character), JS `\s` includes NBSP, and
+  `$` means end of input. `app/core/jsregex.py` compiles the original JS patterns with JS semantics. Quirks
+  are kept on purpose: for example `bogotá\b` never matches before a comma in JS, and it doesn't here either.
+- **Variable-length lookbehind** in the years-of-experience rule is not supported by Python's `re`, so the
+  [`regex`](https://pypi.org/project/regex/) package is used.
+- **`Math.round`** rounds .5 up, while Python's `round` rounds half to even. The port uses `floor(x + 0.5)`.
+
+## Endpoints
+
+Write endpoints require the `X-API-Key` header. Interactive docs: `http://127.0.0.1:8000/docs`.
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/health` | no | API, database and AI status (503 when the DB is down) |
+| POST | `/api/analyze` | key | Analyze one job. 201 when new, 200 when it was already stored |
+| POST | `/api/analyze/batch` | key | Analyze 1–100 jobs. AI runs only on the top 5 |
+| GET | `/api/jobs` | no | List analyzed jobs, ordered by score |
+| PATCH | `/api/jobs/{id}` | key | Update the status: `new`, `applied` or `ignored` |
+
+### Analyze one job
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/analyze \
+  -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "title": "Desenvolvedor Front-end Pleno (React)",
+    "company": "Acme",
+    "location": "São Paulo, SP, Brazil",
+    "description": "100% remoto. React, TypeScript, Next.js e Jest.",
+    "salary": "R$ 8.000",
+    "url": "https://www.linkedin.com/jobs/view/123"
+  }'
+```
+
+```jsonc
+{
+  "id": "6f1c…",
+  "duplicate": false,
+  "market": "brazil",
+  "score": 199,
+  "qualified": true,
+  "rejection_reason": null,
+  "track": "fullstack",
+  "frontend_score": 69,
+  "backend_score": 10,
+  "breakdown": {
+    "keywords": [{ "keyword": "Next.js", "location": "description", "weight": 10, "track": "frontend" }, "…"],
+    "adjustments": [
+      { "rule": "work_modality", "points": 60, "reason": "remote" },
+      { "rule": "seniority", "points": 60, "reason": "pleno/mid-level" }
+    ]
+  },
+  "ai_analysis": { "company": "…", "role": "…", "fit": "…", "flags": "…", "model": "google/gemini-2.5-flash-lite" },
+  "status": "new",
+  "…": "title, company, location, url, salary, description, created_at, updated_at"
+}
+```
+
+Field limits: `title` ≤ 300 and `company` ≤ 200 (both required), `location` ≤ 200, `salary` ≤ 200, `url` http(s)
+≤ 2048, `description` ≤ 20,000 (scored and stored truncated to 5,000). Unknown fields are rejected (422).
+
+### Analyze a batch (used by the scraper)
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/analyze/batch \
+  -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" \
+  -d '{"jobs": [{"title": "Junior React Developer", "company": "Nearshore Inc", "location": "Latin America",
+                 "description": "Remote, LATAM. React and TypeScript."}]}'
+```
+
+Returns `{"results": [...same shape as above...], "summary": {"received", "new", "duplicates", "qualified", "ai_analyzed"}}`.
+`results` keeps the order of the request.
+
+### List jobs
+
+```bash
+curl "http://127.0.0.1:8000/api/jobs?market=brazil&min_score=100&status=new&limit=20&offset=0"
+```
+
+Query params: `market` (`brazil` | `international`), `min_score`, `status`, `include_rejected` (default
+`false`), `limit` (1–100, default 50), `offset`. Returns `{"total", "limit", "offset", "items"}`.
+
+### Update status
+
+```bash
+curl -X PATCH http://127.0.0.1:8000/api/jobs/<id> \
+  -H "X-API-Key: $API_KEY" -H "Content-Type: application/json" -d '{"status": "applied"}'
+```
+
+## Running locally
+
+Requirements: Python 3.12, [uv](https://docs.astral.sh/uv/), Docker.
+
+```bash
+cp .env.example .env          # fill in the values (see below)
+uv sync
+docker compose up -d --wait db
+uv run alembic upgrade head
+uv run uvicorn app.main:create_app --factory --reload
+```
+
+On **Windows**, add `--loop asyncio:SelectorEventLoop` to the uvicorn command: psycopg's async mode does not
+work with the default Proactor event loop.
+
+The compose file also creates a `jobs_analyzer_test` database for the tests.
+
+### Quality checks
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest            # API tests need the DB container and TEST_DATABASE_URL; they are skipped otherwise
+```
+
+## Environment variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | yes | SQLAlchemy URL with the psycopg driver, e.g. `postgresql+psycopg://user:pass@127.0.0.1:5432/jobs_analyzer` |
+| `API_KEY` | yes | Shared secret for the `X-API-Key` header (16+ chars). The app does not start without it |
+| `OPENROUTER_API_KEY` | no | Enables AI analysis. Without it, jobs are only scored |
+| `CORS_ORIGINS` | no | Comma-separated allowed origins, e.g. `http://localhost:5173`. Empty disables CORS |
+| `TEST_DATABASE_URL` | tests | Database used (and truncated) by pytest |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | compose | Credentials for the Postgres container |
+| `POSTGRES_PORT` | no | Host port for the container (default 5432) |
+
+Use `127.0.0.1` rather than `localhost` in the URLs: compose binds IPv4 only, and `localhost` may try IPv6 first.
+Tunables (AI model, token limit, timeout, top N, per-market limits) live in `app/config.py` and can also be
+overridden by env vars of the same name (e.g. `AI_MODEL`).
+
+## Security
+
+- Input validated with Pydantic: max lengths, http(s)-only URLs, unknown fields rejected, batches capped at 100.
+- `X-API-Key` required on every write endpoint, compared in constant time.
+- CORS restricted to `CORS_ORIGINS`, with only the methods and headers the API uses.
+- Secrets come only from env vars. Logs never include secrets, request bodies or AI output, and SQL errors
+  hide bound parameters. Unhandled errors return a generic 500.
+- SQL goes through the SQLAlchemy ORM with bound parameters.
+
+## Next steps
+
+- **Connect the TS scraper:** in `jobs-scraper-ai/api/collect.ts`, POST the normalized jobs to
+  `/api/analyze/batch` instead of scoring them locally, and use the returned scores and AI analysis for Discord.
+- **AWS Lambda with SAM:** `app/lambda_handler.handler` is ready. Next: a SAM template (API Gateway HTTP API +
+  Lambda), secrets in SSM Parameter Store or Secrets Manager, RDS/Aurora Serverless or Neon for Postgres, and
+  migrations run from CI. Add rate limiting at API Gateway.
+- **React dashboard:** list and filter jobs from `GET /api/jobs`, show the score breakdown and AI analysis, and
+  mark jobs as applied or ignored with `PATCH /api/jobs/{id}`.

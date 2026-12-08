@@ -1,0 +1,226 @@
+[
+  {
+    "id": "pleno-react-remote",
+    "title": "Desenvolvedor Front-end Pleno (React)",
+    "company": "Acme Tecnologia",
+    "location": "S\u00e3o Paulo, SP, Brazil",
+    "description": "Vaga 100% remoto. Buscamos pessoa desenvolvedora com experi\u00eancia em React, TypeScript, Next.js e testes com Jest. Diferenciais: Redux, Tailwind e Storybook."
+  },
+  {
+    "id": "pl-title-fullstack-node",
+    "title": "Desenvolvedor Full Stack PL",
+    "company": "Fintech BR",
+    "location": "Brazil",
+    "description": "Trabalho remoto. Stack: Node.js, NestJS, PostgreSQL, React e TypeScript. Deploy na AWS com Docker e CI/CD."
+  },
+  {
+    "id": "pl-sql-not-pleno",
+    "title": "Desenvolvedor PL/SQL e React",
+    "company": "Banco X",
+    "location": "Brasil",
+    "description": "Remoto. Oracle PL/SQL, React and JavaScript."
+  },
+  {
+    "id": "hybrid-in-title",
+    "title": "Frontend Developer React - H\u00edbrido",
+    "company": "Varejo SA",
+    "location": "S\u00e3o Paulo, SP",
+    "description": "Home office 3 dias por semana. React, TypeScript, JavaScript."
+  },
+  {
+    "id": "hybrid-schedule-description",
+    "title": "Desenvolvedor React Pleno",
+    "company": "Log\u00edstica SA",
+    "location": "Curitiba, PR, Brazil",
+    "description": "Modelo h\u00edbrido: 2 dias presenciais no escrit\u00f3rio. React, TypeScript, Node.js."
+  },
+  {
+    "id": "hybrid-apps-mobile-tech",
+    "title": "Desenvolvedor Mobile Pleno",
+    "company": "Health App",
+    "location": "Brazil",
+    "description": "100% remoto. Desenvolvimento de aplicativos h\u00edbridos com React Native, Expo e TypeScript."
+  },
+  {
+    "id": "flexible-model-choice",
+    "title": "Engenheiro de Software Pleno",
+    "company": "SaaS BR",
+    "location": "Belo Horizonte, MG, Brazil",
+    "description": "Voc\u00ea escolhe: home office, escrit\u00f3rio ou modelo h\u00edbrido. Stack: Python, FastAPI, React e TypeScript."
+  },
+  {
+    "id": "home-city-onsite",
+    "title": "Desenvolvedor Front-end",
+    "company": "Ag\u00eancia MT",
+    "location": "Cuiab\u00e1, Mato Grosso, Brazil",
+    "description": "Trabalho presencial no centro de Cuiab\u00e1. React, JavaScript, HTML e CSS."
+  },
+  {
+    "id": "gig-platform",
+    "title": "Senior React Developer",
+    "company": "Turing",
+    "location": "Brazil",
+    "description": "Remote. Work with US-based clients. React, TypeScript, Node.js."
+  },
+  {
+    "id": "off-stack-title-java",
+    "title": "Desenvolvedor Java Pleno",
+    "company": "Consultoria Y",
+    "location": "Brazil",
+    "description": "Remoto. Java, Spring Boot, Angular e TypeScript."
+  },
+  {
+    "id": "off-stack-title-dotnet",
+    "title": "Desenvolvedor .NET / React",
+    "company": "Consultoria Z",
+    "location": "Brazil",
+    "description": "Remoto. C#, .NET Core e React."
+  },
+  {
+    "id": "fullstack-java-description",
+    "title": "Desenvolvedor Full Stack Pleno",
+    "company": "Ind\u00fastria W",
+    "location": "Brazil",
+    "description": "Remoto. Backend em Java com Spring Boot, frontend em React e TypeScript."
+  },
+  {
+    "id": "fullstack-java-or-node",
+    "title": "Desenvolvedor Full Stack Pleno",
+    "company": "Startup Q",
+    "location": "Brazil",
+    "description": "Remoto. Backend em Java ou Node.js, frontend em React e TypeScript."
+  },
+  {
+    "id": "backend-only-node",
+    "title": "Backend Developer Pleno",
+    "company": "API Co",
+    "location": "Brazil",
+    "description": "Remote. Node.js, NestJS, PostgreSQL, Redis, Docker, Kafka and Jest."
+  },
+  {
+    "id": "off-role-sharepoint",
+    "title": "SharePoint Developer",
+    "company": "Corp",
+    "location": "Brazil",
+    "description": "Remoto. SharePoint Online, JavaScript, HTML."
+  },
+  {
+    "id": "off-role-intern",
+    "title": "Est\u00e1gio em Desenvolvimento Front-end",
+    "company": "Edu",
+    "location": "Brazil",
+    "description": "Remoto. React, JavaScript, TypeScript."
+  },
+  {
+    "id": "years-required-6plus",
+    "title": "Desenvolvedor React Pleno",
+    "company": "Marketplace",
+    "location": "Brazil",
+    "description": "Remoto. Requisitos: 6+ anos de experi\u00eancia com React e TypeScript."
+  },
+  {
+    "id": "years-range-ok",
+    "title": "Frontend Engineer",
+    "company": "Global SaaS",
+    "location": "Brazil",
+    "description": "Remote. 3-7 years of experience with React and TypeScript. Mid-level role."
+  },
+  {
+    "id": "pcd-exclusive",
+    "title": "Desenvolvedor Front-end Pleno - Vaga exclusiva PcD",
+    "company": "Banco Y",
+    "location": "Brazil",
+    "description": "Remoto. React e TypeScript."
+  },
+  {
+    "id": "pcd-open",
+    "title": "Desenvolvedor Front-end Pleno",
+    "company": "Banco Y",
+    "location": "Brazil",
+    "description": "Remoto. React e TypeScript. Vagas abertas a pessoas com defici\u00eancia."
+  },
+  {
+    "id": "residency-abroad",
+    "title": "Desenvolvedor React Pleno",
+    "company": "Lisbon Startup",
+    "location": "Brazil",
+    "description": "Remoto, mas \u00e9 necess\u00e1rio residir em Portugal. React e TypeScript."
+  },
+  {
+    "id": "us-work-auth",
+    "title": "Junior Frontend Engineer",
+    "company": "US Corp",
+    "location": "Austin, TX",
+    "description": "Remote. React, TypeScript. You must be authorized to work in the United States. 401(k) match."
+  },
+  {
+    "id": "us-location-no-signal",
+    "title": "Junior Frontend Engineer",
+    "company": "US Startup",
+    "location": "Austin, TX",
+    "description": "Remote role. React, TypeScript, Next.js."
+  },
+  {
+    "id": "latam-open",
+    "title": "Junior React Developer",
+    "company": "Nearshore Inc",
+    "location": "Latin America",
+    "description": "Remote, hiring across LATAM. React, TypeScript and Node.js. Contractor role."
+  },
+  {
+    "id": "foreign-onsite",
+    "title": "Frontend Developer",
+    "company": "London Ltd",
+    "location": "London, United Kingdom",
+    "description": "Office-based. React, TypeScript."
+  },
+  {
+    "id": "bogota-accent-boundary",
+    "title": "Frontend Developer",
+    "company": "Bogota Co",
+    "location": "Bogot\u00e1",
+    "description": "Office-based. React, TypeScript."
+  },
+  {
+    "id": "react-chemical",
+    "title": "Lab Technician",
+    "company": "Chem Labs",
+    "location": "Brazil",
+    "description": "Monitor how compounds react in a chemical reaction. Handle chemical react processes."
+  },
+  {
+    "id": "no-keywords",
+    "title": "Gerente Comercial",
+    "company": "Loja",
+    "location": "Brazil",
+    "description": "Gest\u00e3o de equipe de vendas."
+  },
+  {
+    "id": "below-min-score",
+    "title": "Analista de Suporte",
+    "company": "Help Co",
+    "location": "Brazil",
+    "description": "Conhecimento b\u00e1sico em HTML e Linux."
+  },
+  {
+    "id": "nbsp-and-uppercase-accents",
+    "title": "DESENVOLVEDOR FRONT-END S\u00caNIOR",
+    "company": "Caixa Alta",
+    "location": "Brazil",
+    "description": "TRABALHO\u00a0REMOTO. REACT,\u00a0TYPESCRIPT E NEXT.JS. FRONT\u00a0END\u00a0ENGINEER."
+  },
+  {
+    "id": "llm-and-testing",
+    "title": "Fullstack Engineer (AI)",
+    "company": "AI Startup",
+    "location": "Brazil",
+    "description": "Remote. Build RAG pipelines with OpenAI, Python and FastAPI; React frontend tested with Cypress and Testing Library."
+  },
+  {
+    "id": "spanish-required",
+    "title": "React Developer",
+    "company": "LatAm Corp",
+    "location": "Remote",
+    "description": "Remote LATAM. Spanish proficiency required. React and TypeScript."
+  }
+]
