@@ -14,6 +14,23 @@ from app.core.ai import AIAnalyzer
 
 logger = logging.getLogger(__name__)
 
+API_DESCRIPTION = """
+Analysis service of the job scraper. It receives job postings, **scores** them against the candidate's profile,
+asks an LLM for a short **analysis** of the best ones, and **stores** the results.
+
+1. **Dedup**: a job already stored is returned as is (`duplicate: true`), with no new analysis.
+2. **Score**: keyword points plus bonuses and penalties. The response explains each one in `breakdown`.
+3. **AI**: the 5 best new jobs of a request get an analysis (company, role, fit, flags).
+
+Write endpoints require the `X-API-Key` header.
+"""
+
+OPENAPI_TAGS = [
+    {"name": "analyze", "description": "Send jobs to be scored, analyzed and stored. Used by the scraper."},
+    {"name": "jobs", "description": "Read and triage stored jobs. Used by the dashboard."},
+    {"name": "health", "description": "Service status."},
+]
+
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
@@ -29,7 +46,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await http_client.aclose()
         await engine.dispose()
 
-    app = FastAPI(title="jobs-analyzer-api", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="jobs-analyzer-api",
+        version="0.1.0",
+        description=API_DESCRIPTION,
+        openapi_tags=OPENAPI_TAGS,
+        lifespan=lifespan,
+    )
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
