@@ -1,17 +1,14 @@
-import re
 import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, HttpUrl, UrlConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, UrlConstraints
 
-from app.core.ai import NO_SALARY
 from app.core.analyzer import BatchSummary
 from app.core.domain import JobPosting, JobStatus, JobTrack, Market, RejectionReason
 from app.core.scoring.engine import KeywordMatch
 from app.core.scoring.rules import Adjustment
 
-_STABLE_ID = re.compile(r"[A-Za-z0-9_-]{1,100}")
 WebUrl = Annotated[HttpUrl, UrlConstraints(max_length=2048, allowed_schemes=["http", "https"])]
 
 JOB_EXAMPLE = {
@@ -37,9 +34,9 @@ NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"model": ErrorOut, "descript
 
 
 class JobIn(BaseModel):
-    """A job posting to analyze. Unknown fields are ignored, so the scraper can send its `StoredJob` as is."""
+    """A job posting to analyze."""
 
-    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True, json_schema_extra={"examples": [JOB_EXAMPLE]})
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, json_schema_extra={"examples": [JOB_EXAMPLE]})
 
     title: str = Field(min_length=1, max_length=300)
     company: str = Field(min_length=1, max_length=200)
@@ -47,31 +44,15 @@ class JobIn(BaseModel):
     description: str = Field(
         default="", max_length=20000, description="Scored and stored truncated to 5,000 characters"
     )
-    salary: str | None = Field(default=None, max_length=200, description='`""` and `"Not listed"` become null')
+    salary: str | None = Field(default=None, max_length=200)
     url: WebUrl | None = Field(default=None, description="http(s) only")
     external_id: str | None = Field(
         default=None,
-        validation_alias=AliasChoices("external_id", "id"),
-        description="Job id at the source (alias `id`). Used first for dedup; ids outside `[A-Za-z0-9_-]` are dropped",
+        max_length=100,
+        pattern=r"^[A-Za-z0-9_-]+$",
+        description="Job id at the source (e.g. the LinkedIn job id). Used first for dedup",
     )
-    posted_at: str | None = Field(
-        default=None,
-        max_length=50,
-        validation_alias=AliasChoices("posted_at", "postedAt"),
-        description="Alias `postedAt`",
-    )
-
-    @field_validator("url", "salary", "posted_at", mode="before")
-    @classmethod
-    def blank_to_none(cls, value: object) -> object:
-        return None if isinstance(value, str) and value.strip() in ("", NO_SALARY) else value
-
-    @field_validator("external_id", mode="before")
-    @classmethod
-    def stable_id_only(cls, value: object) -> str | None:
-        # Without a LinkedIn id the scraper sends `${Date.now()}-${Math.random()}`, which would defeat dedup
-        text = str(value).strip() if value is not None else ""
-        return text if _STABLE_ID.fullmatch(text) else None
+    posted_at: str | None = Field(default=None, max_length=50, description="Publication date at the source")
 
     def to_posting(self) -> JobPosting:
         return JobPosting(**self.model_dump(exclude={"url"}), url=str(self.url) if self.url else None)

@@ -113,9 +113,10 @@ curl -X POST http://127.0.0.1:8000/api/analyze \
 
 Field limits: `title` ≤ 300 and `company` ≤ 200 (both required), `location` ≤ 200, `salary` ≤ 200, `url` http(s)
 ≤ 2048, `description` ≤ 20,000 (scored and stored truncated to 5,000), `posted_at` ≤ 50.
-Optional `external_id` (alias `id`) is the job id at the source. Ids that are not `[A-Za-z0-9_-]` are discarded,
-because the scraper generates a random one when LinkedIn sends none. The scraper's `StoredJob` can be posted as
-is: `id` and `postedAt` are read, `salary: "Not listed"` becomes null, and other fields are ignored.
+`external_id` is the job id at the source (letters, digits, `_` and `-`, ≤ 100) and is used first for dedup.
+
+The contract is strict: unknown fields, invalid values and empty strings in `url` return 422. Omit a field
+(or send `null`) when the value is unknown.
 
 ### Analyze a batch (used by the scraper)
 
@@ -199,6 +200,9 @@ overridden by env vars of the same name (e.g. `AI_MODEL`).
 
 - **Connect the TS scraper:** in `jobs-scraper-ai/api/collect.ts`, POST the normalized jobs to
   `/api/analyze/batch` instead of scoring them locally, and use the returned scores and AI analysis for Discord.
+  Mapping from the scraper's `StoredJob`: `id` → `external_id` (omit it when the scraper generated a random
+  fallback), `postedAt` → `posted_at`, omit `salary` when it is empty or `"Not listed"`, and drop `applicants`,
+  `scrapedAt` and `searchQuery`.
 - **AWS Lambda with SAM:** `app/lambda_handler.handler` is ready. Next: a SAM template (API Gateway HTTP API +
   Lambda), secrets in SSM Parameter Store or Secrets Manager, RDS/Aurora Serverless or Neon for Postgres, and
   migrations run from CI. Add rate limiting at API Gateway.

@@ -140,6 +140,10 @@ async def test_write_endpoints_require_api_key(client: httpx.AsyncClient, header
         {**PLENO_JOB, "url": "javascript:alert(1)"},
         {**PLENO_JOB, "url": "ftp://example.com/job"},
         {**PLENO_JOB, "posted_at": "x" * 51},
+        {**PLENO_JOB, "url": ""},
+        {**PLENO_JOB, "external_id": "1765210000000-0.8123"},
+        {**PLENO_JOB, "id": "4012345678"},
+        {**PLENO_JOB, "applicants": "25 applicants"},
         {"company": "Acme"},
     ],
 )
@@ -149,38 +153,20 @@ async def test_invalid_payloads_are_rejected(
     assert (await client.post("/api/analyze", json=payload, headers=auth)).status_code == 422
 
 
-async def test_blank_url_and_salary_are_treated_as_missing(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
-    body = (await client.post("/api/analyze", json={**PLENO_JOB, "url": "", "salary": " "}, headers=auth)).json()
-    assert body["url"] is None
-    assert body["salary"] is None
-
-
-async def test_accepts_the_scraper_stored_job_as_is(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
-    stored_job = {
+async def test_external_id_identifies_the_job_across_urls(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    job = {
         **PLENO_JOB,
-        "id": "4012345678",
-        "url": "https://www.linkedin.com/jobs/view/dev-4012345678?refId=a&trackingId=b",
-        "salary": "Not listed",
-        "postedAt": "2026-12-08",
-        "applicants": "25 applicants",
-        "scrapedAt": "2026-12-08T16:00:00.000Z",
-        "searchQuery": "dataset-id",
+        "external_id": "4012345678",
+        "posted_at": "2026-12-08",
+        "url": "https://www.linkedin.com/jobs/view/dev-4012345678?refId=a",
     }
-    response = await client.post("/api/analyze/batch", json={"jobs": [stored_job]}, headers=auth)
-    assert response.status_code == 200
-    [result] = response.json()["results"]
-    assert (result["external_id"], result["posted_at"], result["salary"]) == ("4012345678", "2026-12-08", None)
+    first = (await client.post("/api/analyze", json=job, headers=auth)).json()
+    assert (first["external_id"], first["posted_at"]) == ("4012345678", "2026-12-08")
 
-    rescraped = {**stored_job, "url": "https://www.linkedin.com/jobs/view/dev-4012345678?refId=other"}
-    again = (await client.post("/api/analyze/batch", json={"jobs": [rescraped]}, headers=auth)).json()
-    assert again["results"][0]["duplicate"] is True
-
-
-async def test_random_fallback_id_from_scraper_is_discarded(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
-    body = (await client.post("/api/analyze", json={**PLENO_JOB, "id": "1765210000000-0.8123"}, headers=auth)).json()
-    assert body["external_id"] is None
-    again = (await client.post("/api/analyze", json={**PLENO_JOB, "id": "1765210099999-0.4567"}, headers=auth)).json()
+    moved = {**job, "url": "https://www.linkedin.com/jobs/view/4012345678"}
+    again = (await client.post("/api/analyze", json=moved, headers=auth)).json()
     assert again["duplicate"] is True
+    assert again["id"] == first["id"]
 
 
 async def test_batch_size_is_limited(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
