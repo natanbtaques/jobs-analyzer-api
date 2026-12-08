@@ -2,7 +2,7 @@
 
 import regex
 
-from app.core.scoring.rules import Market
+from app.core.domain import Market
 
 _BRAZIL_LOCATION = regex.compile(
     "brazil|brasil|são paulo|sao paulo|rio de janeiro|curitiba|belo horizonte|brasília|brasilia|recife|salvador"

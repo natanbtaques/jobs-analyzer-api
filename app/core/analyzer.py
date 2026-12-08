@@ -1,41 +1,23 @@
-"""Analysis pipeline: dedup -> score -> pick the top jobs -> AI.
+"""Analysis pipeline, mirroring processDataset in jobs-scraper-ai/api/collect.ts.
 
-Mirrors processDataset in jobs-scraper-ai/api/collect.ts: jobs already stored are skipped, new jobs are
-scored per market, the top N of each market are kept, and the top `ai_top_n` overall get AI analysis.
-Storage goes through the JobRepository protocol, so this module has no SQL.
+Stored jobs are skipped, new jobs are scored per market, and the top `ai_top_n` get AI analysis.
 """
 
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, replace
 from typing import Any, Protocol
 
 from app.config import Settings
-from app.core.ai import AIAnalyzer, AIJob
+from app.core.ai import AIAnalyzer
 from app.core.dedup import dedup_key
-from app.core.scoring.engine import JobText, ScoreResult, score_job
+from app.core.domain import JobPosting, Market
+from app.core.scoring.engine import ScoreResult, score_job
 from app.core.scoring.market import detect_market
-from app.core.scoring.rules import Market
 
 
-@dataclass(frozen=True, slots=True)
-class JobInput:
-    title: str
-    company: str
-    location: str
-    description: str
-    salary: str | None = None
-    url: str | None = None
-
-
-@dataclass(slots=True)
-class NewJob:
+@dataclass(slots=True, kw_only=True)
+class NewJob(JobPosting):
     dedup_key: str
-    url: str | None
-    title: str
-    company: str
-    location: str
-    salary: str | None
-    description: str
     market: Market
     score: int
     qualified: bool
@@ -55,7 +37,7 @@ class Outcome[T]:
 
 @dataclass(slots=True)
 class BatchSummary:
-    received: int = 0
+    received: int
     new: int = 0
     duplicates: int = 0
     qualified: int = 0
@@ -64,16 +46,14 @@ class BatchSummary:
 
 @dataclass(slots=True)
 class BatchResult[T]:
-    outcomes: list[Outcome[T]] = field(default_factory=list)
-    summary: BatchSummary = field(default_factory=BatchSummary)
+    outcomes: list[Outcome[T]]
+    summary: BatchSummary
 
 
 class JobRepository[T](Protocol):
     async def find_by_dedup_keys(self, keys: Sequence[str]) -> dict[str, T]: ...
 
-    async def insert_if_absent(self, job: NewJob) -> tuple[T, bool]:
-        """Insert unless the dedup_key exists; returns (stored job, inserted)."""
-        ...
+    async def insert_if_absent(self, job: NewJob) -> tuple[T, bool]: ...
 
 
 def build_breakdown(result: ScoreResult) -> dict[str, Any]:
@@ -83,18 +63,13 @@ def build_breakdown(result: ScoreResult) -> dict[str, Any]:
     }
 
 
-def score_new_job(job: JobInput, key: str, settings: Settings) -> NewJob:
-    description = job.description[: settings.description_max_chars]
+def score_new_job(job: JobPosting, key: str, settings: Settings) -> NewJob:
+    posting = replace(job, description=job.description[: settings.description_max_chars])
     market = detect_market(job.location)
-    result = score_job(JobText(job.title, job.company, job.location, description), market)
+    result = score_job(posting, market)
     return NewJob(
+        **asdict(posting),
         dedup_key=key,
-        url=job.url,
-        title=job.title,
-        company=job.company,
-        location=job.location,
-        salary=job.salary,
-        description=description,
         market=market,
         score=result.score,
         qualified=result.qualified,
@@ -118,42 +93,40 @@ def select_for_ai(jobs: Sequence[NewJob], settings: Settings) -> list[NewJob]:
 
 
 async def analyze_batch[T](
-    jobs: Sequence[JobInput],
+    jobs: Sequence[JobPosting],
     repository: JobRepository[T],
     ai: AIAnalyzer,
     settings: Settings,
 ) -> BatchResult[T]:
-    summary = BatchSummary(received=len(jobs))
     keys = [dedup_key(j.url, j.title, j.company) for j in jobs]
-    existing = await repository.find_by_dedup_keys(sorted(set(keys)))
+    existing = await repository.find_by_dedup_keys(list(set(keys)))
 
-    # First occurrence of each new key in the batch is scored; later ones become duplicates of it
     new_jobs: dict[str, NewJob] = {}
     for job, key in zip(jobs, keys, strict=True):
         if key not in existing and key not in new_jobs:
             new_jobs[key] = score_new_job(job, key, settings)
 
     for_ai = select_for_ai(list(new_jobs.values()), settings)
-    analyses = await ai.analyze_top([AIJob(j.title, j.company, j.location, j.salary, j.description) for j in for_ai])
-    for job, analysis in zip(for_ai, analyses, strict=True):
+    for job, analysis in zip(for_ai, await ai.analyze_top(for_ai), strict=True):
         if analysis is not None:
             job.ai_analysis = analysis.to_dict(ai.model)
 
-    stored: dict[str, Outcome[T]] = {key: Outcome(job, duplicate=True) for key, job in existing.items()}
+    summary = BatchSummary(received=len(jobs))
+    stored: dict[str, tuple[T, bool]] = {key: (job, False) for key, job in existing.items()}
     for key, new_job in new_jobs.items():
         record, inserted = await repository.insert_if_absent(new_job)
-        stored[key] = Outcome(record, duplicate=not inserted)
+        stored[key] = (record, inserted)
         if inserted:
             summary.new += 1
-            summary.qualified += int(new_job.qualified)
-            summary.ai_analyzed += int(new_job.ai_analysis is not None)
+            summary.qualified += new_job.qualified
+            summary.ai_analyzed += new_job.ai_analysis is not None
 
+    # Only the first occurrence of a key in the batch can be new; repeats are duplicates of it
+    outcomes: list[Outcome[T]] = []
     seen: set[str] = set()
-    result: BatchResult[T] = BatchResult(summary=summary)
     for key in keys:
-        outcome = stored[key]
-        duplicate = outcome.duplicate or key in seen
+        record, inserted = stored[key]
+        outcomes.append(Outcome(record, duplicate=not inserted or key in seen))
         seen.add(key)
-        result.outcomes.append(Outcome(outcome.job, duplicate=duplicate))
-    summary.duplicates = sum(o.duplicate for o in result.outcomes)
-    return result
+    summary.duplicates = sum(o.duplicate for o in outcomes)
+    return BatchResult(outcomes, summary)

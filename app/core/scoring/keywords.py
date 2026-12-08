@@ -1,16 +1,15 @@
 """Keyword tiers and lists, ported in order from jobs-scraper-ai/lib/scoring.ts."""
 
 from dataclasses import dataclass
-from typing import Literal
 
 import regex
 
+from app.core.domain import Track
 from app.core.jsregex import js_re
 
-Track = Literal["frontend", "backend"]
-Weights = tuple[int, int]  # (title weight, description weight)
+Weights = tuple[int, int]  # (title, description)
 
-TIER_MAIN: Weights = (20, 10)  # Natan's core stacks: React, Next.js, Node.js, Jest, TypeScript, JavaScript
+TIER_MAIN: Weights = (20, 10)
 TIER1: Weights = (10, 5)
 TIER2: Weights = (6, 3)
 TIER3: Weights = (3, 1)
@@ -24,16 +23,12 @@ class KeywordDef:
     track: Track
 
 
-_JS_SPECIAL = regex.compile(r"[.*+?^${}()|\[\]\\]")
-
-
 def kw(label: str, weights: Weights, track: Track, pattern: str | None = None) -> KeywordDef:
-    source = pattern if pattern is not None else rf"\b{_JS_SPECIAL.sub(lambda m: '\\' + m[0], label)}\b"
+    source = pattern if pattern is not None else rf"\b{regex.escape(label, special_only=True)}\b"
     return KeywordDef(pattern=js_re(source), label=label, weights=weights, track=track)
 
 
 FRONTEND_KEYWORDS: tuple[KeywordDef, ...] = (
-    # Tier 1 — role-defining (English)
     kw("frontend engineer", TIER1, "frontend", r"\bfront[\s-]?end\s+engineer"),
     kw("frontend developer", TIER1, "frontend", r"\bfront[\s-]?end\s+developer"),
     kw("React developer", TIER1, "frontend", r"\breact\s+developer"),
@@ -45,13 +40,11 @@ FRONTEND_KEYWORDS: tuple[KeywordDef, ...] = (
     kw("iOS developer", TIER1, "frontend", r"\bios\s+developer"),
     kw("Android developer", TIER1, "frontend", r"\bandroid\s+developer"),
     kw("full stack", TIER1, "frontend", r"\bfull[\s-]?stack"),
-    # Tier 1 — role-defining (Portuguese / Brazil)
     kw("desenvolvedor frontend", TIER1, "frontend", r"\bdesenvolvedor\s+front[\s-]?end"),
     kw("desenvolvedor mobile", TIER1, "frontend", r"\bdesenvolvedor\s+mobile"),
     kw("desenvolvedor fullstack", TIER1, "frontend", r"\bdesenvolvedor\s+full[\s-]?stack"),
     kw("desenvolvedor iOS", TIER1, "frontend", r"\bdesenvolvedor\s+ios"),
     kw("desenvolvedor Android", TIER1, "frontend", r"\bdesenvolvedor\s+android"),
-    # Tier 2 — strong indicators, specific tools/frameworks
     kw("Next.js", TIER_MAIN, "frontend", r"\bnext\.?js\b"),
     kw("Angular", TIER1, "frontend"),
     kw("RxJS", TIER2, "frontend", r"\brxjs\b"),
@@ -82,7 +75,6 @@ FRONTEND_KEYWORDS: tuple[KeywordDef, ...] = (
     kw("App Store", TIER2, "frontend", r"\bapp\s+store"),
     kw("Google Play", TIER2, "frontend", r"\bgoogle\s+play"),
     kw("Web Components", TIER2, "frontend", r"\bweb\s+components"),
-    # Tier 3 — supporting signals
     kw("HTML", TIER3, "frontend"),
     kw("CSS", TIER3, "frontend", r"\bcss\b"),
     kw("JavaScript", TIER_MAIN, "frontend"),
@@ -100,17 +92,14 @@ FRONTEND_KEYWORDS: tuple[KeywordDef, ...] = (
 )
 
 BACKEND_KEYWORDS: tuple[KeywordDef, ...] = (
-    # Tier 1 — role-defining (English)
     kw("backend engineer", TIER1, "backend", r"\bback[\s-]?end\s+engineer"),
     kw("backend developer", TIER1, "backend", r"\bback[\s-]?end\s+developer"),
     kw("Node.js", TIER_MAIN, "backend", r"\bnode\.?js\b"),
     kw("API developer", TIER1, "backend", r"\bapi\s+developer"),
     kw("software engineer", TIER1, "backend", r"\bsoftware\s+engineer"),
-    # Tier 1 — role-defining (Portuguese / Brazil)
     kw("desenvolvedor backend", TIER1, "backend", r"\bdesenvolvedor\s+back[\s-]?end"),
     kw("desenvolvedor de software", TIER1, "backend", r"\bdesenvolvedor\s+de\s+software"),
     kw("engenheiro de software", TIER1, "backend", r"\bengenheiro\s+de\s+software"),
-    # Tier 2 — strong indicators
     kw("Express", TIER2, "backend", r"\bexpress\.?js?\b"),
     kw("NestJS", TIER2, "backend", r"\bnest\.?js\b"),
     kw("Fastify", TIER2, "backend"),
@@ -146,7 +135,6 @@ BACKEND_KEYWORDS: tuple[KeywordDef, ...] = (
     ),
     kw("Cypress", TIER2, "backend"),
     kw("Testing Library", TIER2, "backend", r"\btesting[\s-]library\b"),
-    # Tier 3 — supporting signals
     kw("SQL", TIER3, "backend", r"\bsql\b"),
     kw("NoSQL", TIER3, "backend", r"\bnosql\b"),
     kw("CI/CD", TIER3, "backend", r"\bci\s*\/?\s*cd\b"),

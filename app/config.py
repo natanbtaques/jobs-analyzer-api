@@ -12,8 +12,6 @@ class Settings(BaseSettings):
     openrouter_api_key: SecretStr | None = None
     cors_origins: str = ""
 
-    # Tunables mirrored from jobs-scraper-ai/lib/config.ts
-    # gemini-2.0-flash-001 was removed from OpenRouter (404); 2.5-flash-lite is the cheapest Gemini available
     ai_model: str = "google/gemini-2.5-flash-lite"
     ai_max_tokens: int = 400
     ai_timeout_ms: int = 15000
@@ -22,7 +20,6 @@ class Settings(BaseSettings):
     openrouter_url: str = "https://openrouter.ai/api/v1/chat/completions"
     max_brazil_jobs: int = 20
     max_abroad_jobs: int = 20
-    # US-only signals usually sit in the benefits section at the end; the scraper scores the first 5000 chars
     description_max_chars: int = 5000
 
     @property

@@ -1,5 +1,6 @@
 import pytest
 
+from app.core.domain import Market
 from app.core.scoring import rules
 from app.core.scoring.engine import (
     KeywordMatch,
@@ -94,7 +95,7 @@ def test_work_modality(title: str, description: str, location: str, points: int)
         ("Senior Engineer", "", "international", -30),
     ],
 )
-def test_seniority(title: str, description: str, market: rules.Market, points: int) -> None:
+def test_seniority(title: str, description: str, market: Market, points: int) -> None:
     assert rules.seniority(title, description, market).points == points
 
 

@@ -4,16 +4,17 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.deps import RepositoryDep, SessionDep, require_api_key
-from app.api.schemas import JobListOut, JobOut, JobStatus, MarketName, StatusUpdate
+from app.api.schemas import JobListOut, JobOut, StatusUpdate
+from app.core.domain import JobStatus, Market
 from app.db.repository import JobFilters
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
 
-@router.get("", response_model=JobListOut)
+@router.get("")
 async def list_jobs(
     repository: RepositoryDep,
-    market: MarketName | None = None,
+    market: Market | None = None,
     min_score: Annotated[int | None, Query(ge=-10_000, le=10_000)] = None,
     status_filter: Annotated[JobStatus | None, Query(alias="status")] = None,
     include_rejected: bool = False,
@@ -25,7 +26,7 @@ async def list_jobs(
     return JobListOut(total=total, limit=limit, offset=offset, items=[JobOut.model_validate(j) for j in jobs])
 
 
-@router.patch("/{job_id}", response_model=JobOut, dependencies=[Depends(require_api_key)])
+@router.patch("/{job_id}", dependencies=[Depends(require_api_key)])
 async def update_job_status(
     job_id: uuid.UUID,
     update: StatusUpdate,

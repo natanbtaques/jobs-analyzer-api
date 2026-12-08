@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 import httpx
 
 from app.config import Settings
+from app.core.domain import JobPosting
 
 logger = logging.getLogger(__name__)
 
@@ -33,15 +34,6 @@ NO_SALARY = "Not listed"
 
 
 @dataclass(frozen=True, slots=True)
-class AIJob:
-    title: str
-    company: str
-    location: str
-    salary: str | None
-    description: str
-
-
-@dataclass(frozen=True, slots=True)
 class AIAnalysis:
     company: str
     role: str
@@ -53,7 +45,7 @@ class AIAnalysis:
         return {**asdict(self), "model": model}
 
 
-def build_user_prompt(job: AIJob) -> str:
+def build_user_prompt(job: JobPosting) -> str:
     return f"""Title: {job.title}
 Company: {job.company}
 Location: {job.location}
@@ -72,7 +64,6 @@ def parse_ai_response(raw: str) -> AIAnalysis:
                 break
 
     company, role, fit, flags = fields.values()
-    # If parsing failed, keep the start of the raw answer in company
     if not company and not role and not fit:
         return AIAnalysis(company=raw[:500], role="", fit="", flags="", raw=raw)
     return AIAnalysis(company=company, role=role, fit=fit, flags=flags, raw=raw)
@@ -84,21 +75,15 @@ class AIAnalyzer:
         self._http = http_client
 
     @property
-    def enabled(self) -> bool:
-        return self._settings.ai_enabled
-
-    @property
     def model(self) -> str:
         return self._settings.ai_model
 
-    async def analyze_one(self, job: AIJob) -> AIAnalysis | None:
+    async def _analyze_one(self, job: JobPosting, api_key: str) -> AIAnalysis | None:
         settings = self._settings
-        if settings.openrouter_api_key is None:
-            return None
         try:
             response = await self._http.post(
                 settings.openrouter_url,
-                headers={"Authorization": f"Bearer {settings.openrouter_api_key.get_secret_value()}"},
+                headers={"Authorization": f"Bearer {api_key}"},
                 json={
                     "model": settings.ai_model,
                     "max_tokens": settings.ai_max_tokens,
@@ -130,10 +115,13 @@ class AIAnalyzer:
             return None
         return parse_ai_response(content)
 
-    async def analyze_top(self, jobs: Sequence[AIJob]) -> list[AIAnalysis | None]:
-        if not self.enabled:
+    async def analyze_top(self, jobs: Sequence[JobPosting]) -> list[AIAnalysis | None]:
+        key = self._settings.openrouter_api_key
+        if key is None or not key.get_secret_value():
             logger.info("No OPENROUTER_API_KEY — skipping AI analysis")
             return [None] * len(jobs)
         logger.info("Running AI analysis on %d jobs", len(jobs))
-        results = await asyncio.gather(*(self.analyze_one(job) for job in jobs), return_exceptions=True)
+        results = await asyncio.gather(
+            *(self._analyze_one(job, key.get_secret_value()) for job in jobs), return_exceptions=True
+        )
         return [r if isinstance(r, AIAnalysis) else None for r in results]

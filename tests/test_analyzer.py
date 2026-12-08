@@ -4,10 +4,11 @@ import httpx
 
 from app.config import Settings
 from app.core.ai import AIAnalyzer
-from app.core.analyzer import JobInput, NewJob, analyze_batch, select_for_ai
+from app.core.analyzer import NewJob, analyze_batch, select_for_ai
 from app.core.dedup import dedup_key
-
-GOOD_ANSWER = "COMPANY: A.\nROLE: B.\nFIT: C.\nFLAGS: D."
+from app.core.domain import JobPosting, Market
+from tests.helpers import chat_response, make_settings
+from tests.helpers import make_ai as make_ai_with
 
 
 class FakeRepository:
@@ -24,25 +25,16 @@ class FakeRepository:
         return job, True
 
 
-def make_settings(**overrides: object) -> Settings:
-    return Settings(
-        database_url="postgresql+psycopg://x@localhost/x",
-        api_key="k" * 32,
-        openrouter_api_key="sk-test",
-        **overrides,  # type: ignore[arg-type]
-    )
-
-
 def make_ai(settings: Settings, calls: list[str]) -> AIAnalyzer:
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request.content.decode())
-        return httpx.Response(200, json={"choices": [{"message": {"content": GOOD_ANSWER}}]})
+        return chat_response()
 
-    return AIAnalyzer(settings, httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    return make_ai_with(settings, handler)
 
 
-def pleno_job(n: int, location: str = "Brazil") -> JobInput:
-    return JobInput(
+def pleno_job(n: int, location: str = "Brazil") -> JobPosting:
+    return JobPosting(
         title=f"Desenvolvedor Front-end Pleno {n}",
         company=f"Company {n}",
         location=location,
@@ -62,8 +54,8 @@ async def test_batch_scores_dedups_and_runs_ai_on_top_n() -> None:
     calls: list[str] = []
     repo = FakeRepository()
     jobs = [pleno_job(n) for n in range(8)]
-    jobs.append(pleno_job(0))  # duplicate inside the batch
-    jobs.append(JobInput(title="Gerente Comercial", company="Loja", location="Brazil", description="Vendas."))
+    jobs.append(pleno_job(0))
+    jobs.append(JobPosting(title="Gerente Comercial", company="Loja", location="Brazil", description="Vendas."))
 
     result = await analyze_batch(jobs, repo, make_ai(settings, calls), settings)
 
@@ -96,7 +88,7 @@ async def test_second_batch_returns_stored_jobs_without_ai() -> None:
 def test_select_for_ai_takes_top_per_market_then_overall() -> None:
     settings = make_settings(max_brazil_jobs=2, max_abroad_jobs=1, ai_top_n=3)
 
-    def new_job(score: int, market: str, qualified: bool = True) -> NewJob:
+    def new_job(score: int, market: Market, qualified: bool = True) -> NewJob:
         return NewJob(
             dedup_key=f"{market}{score}",
             url=None,
@@ -105,7 +97,7 @@ def test_select_for_ai_takes_top_per_market_then_overall() -> None:
             location="l",
             salary=None,
             description="d",
-            market=market,  # type: ignore[arg-type]
+            market=market,
             score=score,
             qualified=qualified,
             rejection_reason=None,
@@ -129,7 +121,7 @@ def test_select_for_ai_takes_top_per_market_then_overall() -> None:
 async def test_description_is_truncated_before_scoring() -> None:
     settings = make_settings()
     repo = FakeRepository()
-    job = JobInput(title="Dev React", company="X", location="Brazil", description="a" * 6000 + " Next.js")
+    job = JobPosting(title="Dev React", company="X", location="Brazil", description="a" * 6000 + " Next.js")
     result = await analyze_batch([job], repo, make_ai(settings, []), settings)
     stored = result.outcomes[0].job
     assert len(stored.description) == 5000

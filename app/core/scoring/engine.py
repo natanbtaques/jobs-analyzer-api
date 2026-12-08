@@ -1,28 +1,16 @@
-"""Scoring engine, ported from scoreJob/scoreJobs in jobs-scraper-ai/lib/scoring.ts."""
+"""Scoring engine, ported from scoreJob in jobs-scraper-ai/lib/scoring.ts."""
 
 import math
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
-from typing import Literal
+from dataclasses import dataclass
 
+from app.core.domain import JobPosting, JobTrack, Market, MatchLocation, RejectionReason, Track
 from app.core.scoring import rules
-from app.core.scoring.keywords import ALL_KEYWORDS, TIER_MAIN, KeywordDef, Track
-from app.core.scoring.rules import Adjustment, Market
+from app.core.scoring.keywords import ALL_KEYWORDS, TIER_MAIN, KeywordDef
+from app.core.scoring.rules import Adjustment
 
 # Below this, jobs matched only incidental keywords (e.g. "SharePoint" + JavaScript scored 14)
 MIN_SCORE = 30
-
-JobTrack = Literal["frontend", "backend", "fullstack"]
-MatchLocation = Literal["title", "description"]
-RejectionReason = Literal["no_keywords", "below_min_score"]
-
-
-@dataclass(frozen=True, slots=True)
-class JobText:
-    title: str
-    company: str
-    location: str
-    description: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,8 +29,8 @@ class ScoreResult:
     frontend_score: int
     backend_score: int
     track: JobTrack
-    keywords: list[KeywordMatch] = field(default_factory=list)
-    adjustments: list[Adjustment] = field(default_factory=list)
+    keywords: list[KeywordMatch]
+    adjustments: list[Adjustment]
 
 
 def _js_round(value: float) -> int:
@@ -93,7 +81,7 @@ def resolve_track(frontend_score: int, backend_score: int) -> JobTrack:
     return "backend"
 
 
-def compute_adjustments(job: JobText, market: Market) -> list[Adjustment]:
+def compute_adjustments(job: JobPosting, market: Market) -> list[Adjustment]:
     adjustments = [
         rules.work_modality(job.title, job.description, job.location),
         rules.seniority(job.title, job.description, market),
@@ -108,7 +96,7 @@ def compute_adjustments(job: JobText, market: Market) -> list[Adjustment]:
     return adjustments
 
 
-def score_job(job: JobText, market: Market = "brazil") -> ScoreResult:
+def score_job(job: JobPosting, market: Market = "brazil") -> ScoreResult:
     title_lower = job.title.lower()
     desc_lower = job.description.lower()
 
@@ -124,7 +112,7 @@ def score_job(job: JobText, market: Market = "brazil") -> ScoreResult:
     adjustments = compute_adjustments(job, market)
     score = frontend_score + backend_score + sum(a.points for a in adjustments)
 
-    # The TS scoreJob returns null in both cases; here the job is kept with the reason it was rejected
+    # TS returns null for both; here the job is kept with the reason
     rejection_reason: RejectionReason | None = None
     if not keywords:
         rejection_reason = "no_keywords"
@@ -141,10 +129,3 @@ def score_job(job: JobText, market: Market = "brazil") -> ScoreResult:
         keywords=keywords,
         adjustments=[a for a in adjustments if a.points != 0],
     )
-
-
-def score_jobs(jobs: Sequence[JobText], market: Market = "brazil") -> list[tuple[JobText, ScoreResult]]:
-    """Qualified jobs only, highest score first (stable, like Array.prototype.sort)."""
-    scored = [(job, score_job(job, market)) for job in jobs]
-    qualified = [pair for pair in scored if pair[1].qualified]
-    return sorted(qualified, key=lambda pair: pair[1].score, reverse=True)

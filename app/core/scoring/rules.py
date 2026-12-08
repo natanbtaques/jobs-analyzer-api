@@ -1,15 +1,12 @@
-"""Bonus and penalty rules, ported from jobs-scraper-ai/lib/scoring.ts.
+"""Bonus and penalty rules ported from jobs-scraper-ai/lib/scoring.ts, with the same point values.
 
-Each rule is a pure function that returns an Adjustment naming the branch that fired, so the API can
-show how a score was built. Point values are identical to the TypeScript version.
+Each rule returns an Adjustment naming the branch that fired, so the API can explain a score.
 """
 
 from dataclasses import dataclass
-from typing import Literal
 
+from app.core.domain import Market
 from app.core.jsregex import js_re
-
-Market = Literal["brazil", "international"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,13 +20,10 @@ def _none(rule: str) -> Adjustment:
     return Adjustment(rule, 0, "")
 
 
-# --- Gig / global-contractor penalty -----------------------------------
-
 SPANISH_REQUIRED_PATTERN = js_re(r"\bspanish\s+(proficiency|required|language)\b")
 GIG_PAYMENT_PATTERN = js_re(r"\b(paypal\s+or\s+airtm|airtm|independent\s+contractor\s*\/\s*project[\s-]?based)\b")
 US_CLIENT_PATTERN = js_re(r"\b(us[\s-]?based\s+client|u\.s\.[\s-]?based\s+client)\b")
 CONTRACT_GIG_PATTERN = js_re(r"\bcontract\s+assignments?\s+require\s+fixed\s+weekly\s+hours\b")
-# Known gig/contractor platforms that match developers with US clients — not genuine Brazilian jobs
 GIG_COMPANY_PATTERN = js_re(r"\b(turing|toptal|lemon\.io|arc\.dev|andela|deel|remote\.com|gun\.io)\b")
 
 
@@ -45,8 +39,6 @@ def gig_penalty(description: str, company: str) -> Adjustment:
         return Adjustment(rule, -60, "US-based client contract assignments")
     return _none(rule)
 
-
-# --- Work authorization / visa restriction penalty ----------------------
 
 WORK_AUTH_HARD_PATTERN = js_re(
     r"\b(must\s+be\s+authorized?\s+to\s+work\s+in|authorized?\s+to\s+work\s+in\s+the|right\s+to\s+work\s+in(\s+the)?"
@@ -83,8 +75,6 @@ def work_auth_penalty(description: str) -> Adjustment:
     return _none(rule)
 
 
-# --- Abroad eligibility (international market only) ---------------------
-
 US_ONLY_PATTERN = js_re(
     r"\b(us[\s-]?only|usa[\s-]?only|u\.s\.[\s-]?only|united\s+states\s+only|us\s+residents?\s+only"
     r"|(based|located|reside|residing|live)\s+in\s+the\s+(us|u\.s\.|usa|united\s+states)"
@@ -105,17 +95,14 @@ def abroad_eligibility(description: str, location: str) -> Adjustment:
     us_only = US_ONLY_PATTERN.search(description) is not None
     if open_to_brazil and not us_only:
         return Adjustment(rule, 50, "open to Brazil/LATAM")
-    if open_to_brazil and us_only:
-        return Adjustment(rule, 0, "open to Brazil but has US-only signals")
+    if open_to_brazil:
+        return _none(rule)
     if us_only:
         return Adjustment(rule, -150, "US-only signals")
-    # A US-located "remote" job with no international signal is almost always US-only
     if US_LOCATION_PATTERN.search(location):
         return Adjustment(rule, -100, "US location with no international signal")
     return _none(rule)
 
-
-# --- Work modality bonus -----------------------------------------------
 
 REMOTE_PATTERN = js_re(r"\b(remoto|remote|100%?\s*remoto?|trabalho\s+remoto|home[\s-]?office)\b")
 HYBRID_WORD_PATTERN = js_re(r"\b(h[íi]brid[oa]|hybrid)\b")
@@ -137,7 +124,7 @@ HOME_CITY_PATTERN = js_re(r"\bcuiab[aá]")
 
 def work_modality(title: str, description: str, location: str) -> Adjustment:
     rule = "work_modality"
-    # Natan lives in Cuiabá: hybrid or onsite there is as good as remote
+    # Home city: hybrid or onsite there is as good as remote
     if HOME_CITY_PATTERN.search(location):
         return Adjustment(rule, 60, "home city (Cuiabá)")
     text = f"{title} {description} {location}"
@@ -153,8 +140,6 @@ def work_modality(title: str, description: str, location: str) -> Adjustment:
         return Adjustment(rule, -15, "onsite")
     return _none(rule)
 
-
-# --- Location penalty (non-Brazilian, non-remote) ----------------------
 
 BRAZIL_PATTERN = js_re(
     r"\b(brasil|brazil|são paulo|sao paulo|rio de janeiro|belo horizonte|curitiba|porto alegre|salvador|fortaleza"
@@ -173,17 +158,11 @@ FOREIGN_COUNTRY_PATTERN = js_re(
 
 def location_penalty(title: str, description: str, location: str) -> Adjustment:
     rule = "foreign_location"
-    if REMOTE_PATTERN.search(f"{title} {description} {location}"):
-        return _none(rule)
-    if BRAZIL_PATTERN.search(location):
-        return _none(rule)
-    if FOREIGN_COUNTRY_PATTERN.search(location):
+    remote = REMOTE_PATTERN.search(f"{title} {description} {location}")
+    if not remote and not BRAZIL_PATTERN.search(location) and FOREIGN_COUNTRY_PATTERN.search(location):
         return Adjustment(rule, -30, "foreign location, not remote")
     return _none(rule)
 
-
-# --- Stack mismatch penalty ---------------------------------------------
-# Frontend/mobile can be any framework; the backend must be JavaScript/TypeScript or Python.
 
 OFF_STACK_PATTERN = js_re(
     r"(^|[^a-z0-9]|asp)\.net\b|\bc#|\bjava\b|\bspring\s*boot\b|\bphp\b|\blaravel\b|\bruby\b|\brails\b|\bgolang\b"
@@ -202,6 +181,7 @@ OFF_ROLE_TITLE_PATTERN = js_re(
 
 
 def stack_mismatch(title: str, description: str) -> Adjustment:
+    """Frontend/mobile can use any framework; the backend must be JavaScript/TypeScript or Python."""
     rule = "stack_mismatch"
     if OFF_STACK_PATTERN.search(title):
         return Adjustment(rule, -300, "off-stack title")
@@ -219,8 +199,7 @@ def stack_mismatch(title: str, description: str) -> Adjustment:
     return _none(rule)
 
 
-# --- Candidate requirements -----------------------------------------------
-# ~4.7 years of experience; only required-years phrasing counts, and ranges ("3-7 years") start below 6
+# Only required-years phrasing counts; ranges ("3-7 years") start below 6
 
 YEARS_REQUIRED_PATTERN = js_re(
     r"(?<!\d\s*(-|–|a|to)\s*)\b([6-9]|1\d)\s*\+?\s*(anos|years)\s+(ou\s+mais\s+)?(de\s+)?(experi[êe]ncia"
@@ -247,8 +226,6 @@ def requirements_penalty(title: str, description: str) -> Adjustment:
     return _none(rule)
 
 
-# --- Seniority bonus ---------------------------------------------------
-
 PLENO_PATTERN = js_re(r"\bpleno\b")
 # Title-only: in descriptions "mid" and "PL/SQL" are noise ("mid-sized company")
 PLENO_TITLE_PATTERN = js_re(r"\bpl\b(?!\s*\/\s*sql)|\bmid(dle)?([\s-]?level)?\b|\bsemi[\s-]?s[êe]nior\b")
@@ -263,11 +240,10 @@ def seniority(title: str, description: str, market: Market) -> Adjustment:
         if PLENO_PATTERN.search(text) or PLENO_TITLE_PATTERN.search(title):
             return Adjustment(rule, 60, "pleno/mid-level")
         if SENIOR_PATTERN.search(text):
-            return Adjustment(rule, 0, "senior")
+            return _none(rule)
         if JUNIOR_PATTERN.search(text):
             return Adjustment(rule, 5, "junior")
         return _none(rule)
-    # international: favor jr/entry-level, penalize senior
     if JUNIOR_PATTERN.search(text):
         return Adjustment(rule, 60, "junior/entry-level")
     if PLENO_PATTERN.search(text):
@@ -276,8 +252,6 @@ def seniority(title: str, description: str, market: Market) -> Adjustment:
         return Adjustment(rule, -30, "senior")
     return _none(rule)
 
-
-# --- "React" disambiguation (avoid non-programming uses) ----------------
 
 REACT_PATTERN = js_re(r"\breact\b")
 REACT_POSITIVE = js_re(

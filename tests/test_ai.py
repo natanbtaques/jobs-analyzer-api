@@ -4,35 +4,27 @@ import logging
 import httpx
 import pytest
 
-from app.config import Settings
-from app.core.ai import NO_SALARY, SYSTEM_PROMPT, AIAnalyzer, AIJob, build_user_prompt, parse_ai_response
+from app.core.ai import NO_SALARY, SYSTEM_PROMPT, build_user_prompt, parse_ai_response
+from app.core.domain import JobPosting
+from tests.helpers import AI_ANSWER, Handler, chat_response, make_ai, make_settings
 
 SECRET = "sk-or-test-secret-value"
-JOB = AIJob(title="Dev React", company="Acme", location="Brazil", salary=None, description="React")
-GOOD_ANSWER = "COMPANY: Acme builds apps.\nROLE: Ship React features.\nFIT: Strong match.\nFLAGS: None."
+JOB = JobPosting(title="Dev React", company="Acme", location="Brazil", description="React")
 
 
-def make_settings(key: str | None = SECRET) -> Settings:
-    return Settings(database_url="postgresql+psycopg://x@localhost/x", api_key="k" * 32, openrouter_api_key=key)
-
-
-def make_analyzer(handler: httpx.MockTransport, key: str | None = SECRET) -> AIAnalyzer:
-    return AIAnalyzer(make_settings(key), httpx.AsyncClient(transport=handler))
-
-
-def chat_response(content: str) -> httpx.Response:
-    return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+async def analyze(handler: Handler, key: str | None = SECRET) -> list[object]:
+    return await make_ai(make_settings(openrouter_key=key), handler).analyze_top([JOB])  # type: ignore[return-value]
 
 
 def test_parse_structured_answer() -> None:
-    analysis = parse_ai_response(GOOD_ANSWER)
+    analysis = parse_ai_response(AI_ANSWER)
     assert (analysis.company, analysis.role, analysis.fit, analysis.flags) == (
         "Acme builds apps.",
-        "Ship React features.",
+        "Ship features.",
         "Strong match.",
         "None.",
     )
-    assert analysis.raw == GOOD_ANSWER
+    assert analysis.raw == AI_ANSWER
 
 
 def test_parse_fallback_keeps_first_500_chars_in_company() -> None:
@@ -49,22 +41,17 @@ def test_user_prompt_defaults_salary() -> None:
 
 
 async def test_sends_expected_request() -> None:
-    captured: dict[str, object] = {}
+    requests: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        captured["auth"] = request.headers["Authorization"]
-        captured["body"] = json.loads(request.content)
-        return chat_response(GOOD_ANSWER)
+        requests.append(request)
+        return chat_response()
 
-    result = await make_analyzer(httpx.MockTransport(handler)).analyze_one(JOB)
+    [result] = await analyze(handler)
     assert result is not None
-    assert result.fit == "Strong match."
-    body = captured["body"]
-    assert isinstance(body, dict)
-    assert captured["auth"] == f"Bearer {SECRET}"
-    assert body["model"] == "google/gemini-2.5-flash-lite"
-    assert body["max_tokens"] == 400
-    assert body["temperature"] == 0.3
+    body = json.loads(requests[0].content)
+    assert requests[0].headers["Authorization"] == f"Bearer {SECRET}"
+    assert (body["model"], body["max_tokens"], body["temperature"]) == ("google/gemini-2.5-flash-lite", 400, 0.3)
     assert body["messages"][0] == {"role": "system", "content": SYSTEM_PROMPT}
 
 
@@ -72,7 +59,7 @@ async def test_no_key_skips_without_calling() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise AssertionError("must not call OpenRouter")
 
-    assert await make_analyzer(httpx.MockTransport(handler), key=None).analyze_top([JOB, JOB]) == [None, None]
+    assert await analyze(handler, key=None) == [None]
 
 
 @pytest.mark.parametrize(
@@ -81,12 +68,11 @@ async def test_no_key_skips_without_calling() -> None:
         httpx.Response(404, json={"error": "model not found"}),
         httpx.Response(200, json={"choices": []}),
         httpx.Response(200, content=b"not json"),
-        httpx.Response(200, json={"choices": [{"message": {"content": ""}}]}),
+        chat_response(""),
     ],
 )
 async def test_failures_return_none(response: httpx.Response) -> None:
-    analyzer = make_analyzer(httpx.MockTransport(lambda _: response))
-    assert await analyzer.analyze_one(JOB) is None
+    assert await analyze(lambda _: response) == [None]
 
 
 async def test_timeout_returns_none_and_never_logs_secret(caplog: pytest.LogCaptureFixture) -> None:
@@ -94,17 +80,15 @@ async def test_timeout_returns_none_and_never_logs_secret(caplog: pytest.LogCapt
         raise httpx.ReadTimeout("timed out", request=request)
 
     with caplog.at_level(logging.DEBUG):
-        assert await make_analyzer(httpx.MockTransport(handler)).analyze_one(JOB) is None
+        assert await analyze(handler) == [None]
     assert "timed out" in caplog.text
     assert SECRET not in caplog.text
 
 
 async def test_analyze_top_keeps_order_and_isolates_failures() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        if b"Title: bad" in request.content:
-            return httpx.Response(500)
-        return chat_response(GOOD_ANSWER)
+        return httpx.Response(500) if b"Title: bad" in request.content else chat_response()
 
-    jobs = [JOB, AIJob("bad", "X", "Brazil", None, "React"), JOB]
-    results = await make_analyzer(httpx.MockTransport(handler)).analyze_top(jobs)
+    jobs = [JOB, JobPosting("bad", "X", "Brazil", "React"), JOB]
+    results = await make_ai(make_settings(), handler).analyze_top(jobs)
     assert [r is not None for r in results] == [True, False, True]

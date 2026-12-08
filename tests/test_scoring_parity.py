@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from app.core.scoring.engine import JobText, score_job
-from app.core.scoring.rules import Market
+from app.core.domain import JobPosting, Market
+from app.core.scoring.engine import score_job
 
 FIXTURES = Path(__file__).parent / "fixtures"
 JOBS: list[dict[str, str]] = json.loads((FIXTURES / "jobs.json").read_text(encoding="utf-8"))
@@ -15,8 +15,8 @@ EXPECTED: dict[str, dict[str, Any]] = json.loads((FIXTURES / "ts_expected.json")
 MARKETS: tuple[Market, ...] = ("brazil", "international")
 
 
-def to_job_text(job: dict[str, str]) -> JobText:
-    return JobText(title=job["title"], company=job["company"], location=job["location"], description=job["description"])
+def to_posting(job: dict[str, str]) -> JobPosting:
+    return JobPosting(**{k: v for k, v in job.items() if k != "id"})
 
 
 def test_every_fixture_has_expectations() -> None:
@@ -27,7 +27,7 @@ def test_every_fixture_has_expectations() -> None:
 @pytest.mark.parametrize("job", JOBS, ids=[job["id"] for job in JOBS])
 def test_matches_typescript(job: dict[str, str], market: Market) -> None:
     expected = EXPECTED[job["id"]][market]
-    result = score_job(to_job_text(job), market)
+    result = score_job(to_posting(job), market)
 
     if expected is None:
         assert not result.qualified, f"TS dropped this job, Python scored {result.score}"

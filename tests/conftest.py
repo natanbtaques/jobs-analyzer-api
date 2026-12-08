@@ -1,7 +1,7 @@
 import asyncio
 import sys
 from asyncio import AbstractEventLoop
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
 import httpx
@@ -12,13 +12,10 @@ from fastapi import FastAPI
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import text
 
-from app.config import Settings
-from app.core.ai import AIAnalyzer
 from app.main import create_app
+from tests.helpers import TEST_API_KEY, chat_response, make_ai, make_settings
 
 ROOT = Path(__file__).resolve().parent.parent
-TEST_API_KEY = "test-api-key-0123456789abcdef"
-AI_ANSWER = "COMPANY: Acme builds apps.\nROLE: Ship features.\nFIT: Strong match.\nFLAGS: None."
 
 
 class TestEnv(BaseSettings):
@@ -62,23 +59,12 @@ class FakeOpenRouter:
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.calls += 1
-        if self.status_code != 200:
-            return httpx.Response(self.status_code)
-        return httpx.Response(200, json={"choices": [{"message": {"content": AI_ANSWER}}]})
+        return chat_response() if self.status_code == 200 else httpx.Response(self.status_code)
 
 
 @pytest.fixture
 def fake_openrouter() -> FakeOpenRouter:
     return FakeOpenRouter()
-
-
-def make_settings(database_url: str, openrouter_key: str | None) -> Settings:
-    return Settings(
-        database_url=database_url,
-        api_key=TEST_API_KEY,
-        openrouter_api_key=openrouter_key,
-        cors_origins="http://localhost:5173",
-    )
 
 
 @pytest.fixture
@@ -88,10 +74,9 @@ def ai_key() -> str | None:
 
 @pytest.fixture
 async def app(migrated_database: str, fake_openrouter: FakeOpenRouter, ai_key: str | None) -> AsyncIterator[FastAPI]:
-    settings = make_settings(migrated_database, ai_key)
+    settings = make_settings(migrated_database, ai_key, cors_origins="http://localhost:5173")
     application = create_app(settings)
-    transport = httpx.MockTransport(fake_openrouter.handler)
-    application.state.ai = AIAnalyzer(settings, httpx.AsyncClient(transport=transport))
+    application.state.ai = make_ai(settings, fake_openrouter.handler)
     async with application.state.engine.begin() as connection:
         await connection.execute(text("TRUNCATE jobs"))
     yield application
@@ -105,5 +90,5 @@ async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
 
 
 @pytest.fixture
-def auth() -> Iterator[dict[str, str]]:
-    yield {"X-API-Key": TEST_API_KEY}
+def auth() -> dict[str, str]:
+    return {"X-API-Key": TEST_API_KEY}

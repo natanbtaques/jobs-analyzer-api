@@ -1,13 +1,13 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, UrlConstraints, field_validator
 
-from app.core.analyzer import JobInput
-
-MarketName = Literal["brazil", "international"]
-JobStatus = Literal["new", "applied", "ignored"]
+from app.core.analyzer import BatchSummary
+from app.core.domain import JobPosting, JobStatus, JobTrack, Market, RejectionReason
+from app.core.scoring.engine import KeywordMatch
+from app.core.scoring.rules import Adjustment
 
 WebUrl = Annotated[HttpUrl, UrlConstraints(max_length=2048, allowed_schemes=["http", "https"])]
 
@@ -18,7 +18,7 @@ class JobIn(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     company: str = Field(min_length=1, max_length=200)
     location: str = Field(default="", max_length=200)
-    # Longer descriptions are accepted and truncated server-side before scoring, like the scraper does
+    # Longer descriptions are accepted and truncated before scoring, like the scraper does
     description: str = Field(default="", max_length=20000)
     salary: str | None = Field(default=None, max_length=200)
     url: WebUrl | None = None
@@ -29,15 +29,8 @@ class JobIn(BaseModel):
         # The scraper sends "" for missing values
         return None if isinstance(value, str) and not value.strip() else value
 
-    def to_input(self) -> JobInput:
-        return JobInput(
-            title=self.title,
-            company=self.company,
-            location=self.location,
-            description=self.description,
-            salary=self.salary,
-            url=str(self.url) if self.url else None,
-        )
+    def to_posting(self) -> JobPosting:
+        return JobPosting(**self.model_dump(exclude={"url"}), url=str(self.url) if self.url else None)
 
 
 class BatchIn(BaseModel):
@@ -52,22 +45,9 @@ class StatusUpdate(BaseModel):
     status: JobStatus
 
 
-class KeywordOut(BaseModel):
-    keyword: str
-    location: Literal["title", "description"]
-    weight: int
-    track: Literal["frontend", "backend"]
-
-
-class AdjustmentOut(BaseModel):
-    rule: str
-    points: int
-    reason: str
-
-
 class BreakdownOut(BaseModel):
-    keywords: list[KeywordOut]
-    adjustments: list[AdjustmentOut]
+    keywords: list[KeywordMatch]
+    adjustments: list[Adjustment]
 
 
 class AIAnalysisOut(BaseModel):
@@ -88,11 +68,11 @@ class JobOut(BaseModel):
     url: str | None
     salary: str | None
     description: str
-    market: MarketName
+    market: Market
     score: int
     qualified: bool
-    rejection_reason: Literal["no_keywords", "below_min_score"] | None
-    track: Literal["frontend", "backend", "fullstack"]
+    rejection_reason: RejectionReason | None
+    track: JobTrack
     frontend_score: int
     backend_score: int
     breakdown: BreakdownOut
@@ -105,18 +85,14 @@ class JobOut(BaseModel):
 class AnalysisOut(JobOut):
     duplicate: bool
 
-
-class BatchSummaryOut(BaseModel):
-    received: int
-    new: int
-    duplicates: int
-    qualified: int
-    ai_analyzed: int
+    @classmethod
+    def build(cls, job: object, duplicate: bool) -> "AnalysisOut":
+        return cls(**dict(JobOut.model_validate(job)), duplicate=duplicate)
 
 
 class BatchOut(BaseModel):
     results: list[AnalysisOut]
-    summary: BatchSummaryOut
+    summary: BatchSummary
 
 
 class JobListOut(BaseModel):
@@ -124,7 +100,3 @@ class JobListOut(BaseModel):
     limit: int
     offset: int
     items: list[JobOut]
-
-
-def analysis_out(job: Any, duplicate: bool) -> AnalysisOut:
-    return AnalysisOut.model_validate({**JobOut.model_validate(job).model_dump(), "duplicate": duplicate})

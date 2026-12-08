@@ -5,9 +5,9 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from app.config import Settings
 from app.main import create_app
 from tests.conftest import FakeOpenRouter
+from tests.helpers import make_settings
 
 PLENO_JOB: dict[str, Any] = {
     "title": "Desenvolvedor Front-end Pleno (React)",
@@ -29,9 +29,6 @@ def pleno(n: int, **extra: Any) -> dict[str, Any]:
     return {**PLENO_JOB, "company": f"Company {n}", "url": f"https://example.com/jobs/{n}", **extra}
 
 
-# --- health ----------------------------------------------------------------
-
-
 async def test_health(client: httpx.AsyncClient) -> None:
     response = await client.get("/health")
     assert response.status_code == 200
@@ -39,15 +36,11 @@ async def test_health(client: httpx.AsyncClient) -> None:
 
 
 async def test_health_reports_database_down() -> None:
-    settings = Settings(database_url="postgresql+psycopg://u:p@127.0.0.1:1/db", api_key="k" * 32)
-    transport = httpx.ASGITransport(app=create_app(settings))
+    transport = httpx.ASGITransport(app=create_app(make_settings()))
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
         response = await http.get("/health")
     assert response.status_code == 503
     assert response.json()["db"] == "error"
-
-
-# --- POST /api/analyze -----------------------------------------------------
 
 
 async def test_analyze_scores_stores_and_runs_ai(
@@ -130,9 +123,6 @@ async def test_long_description_is_truncated(client: httpx.AsyncClient, auth: di
     assert len(body["description"]) == 5000
 
 
-# --- auth and validation -----------------------------------------------------
-
-
 @pytest.mark.parametrize("headers", [{}, {"X-API-Key": "wrong"}])
 async def test_write_endpoints_require_api_key(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
     assert (await client.post("/api/analyze", json=PLENO_JOB, headers=headers)).status_code == 401
@@ -179,14 +169,11 @@ async def test_cors_allows_only_configured_origin(client: httpx.AsyncClient) -> 
     assert "access-control-allow-origin" not in denied.headers
 
 
-# --- POST /api/analyze/batch ---------------------------------------------------
-
-
 async def test_batch_runs_ai_only_on_top_five(
     client: httpx.AsyncClient, auth: dict[str, str], fake_openrouter: FakeOpenRouter
 ) -> None:
     jobs = [pleno(n) for n in range(7)]
-    jobs.append(pleno(0))  # duplicate inside the batch
+    jobs.append(pleno(0))
     jobs.append(HYBRID_JOB)
     jobs.append({**pleno(99), "location": "Austin, TX", "title": "Junior Frontend Engineer"})
 
@@ -204,9 +191,6 @@ async def test_batch_runs_ai_only_on_top_five(
     assert again["summary"]["new"] == 0
     assert again["summary"]["duplicates"] == 3
     assert fake_openrouter.calls == 5
-
-
-# --- GET /api/jobs ---------------------------------------------------------------
 
 
 async def seed(client: httpx.AsyncClient, auth: dict[str, str]) -> list[dict[str, Any]]:
@@ -254,9 +238,6 @@ async def test_list_filters_and_pagination(client: httpx.AsyncClient, auth: dict
 )
 async def test_list_rejects_invalid_params(client: httpx.AsyncClient, params: dict[str, Any]) -> None:
     assert (await client.get("/api/jobs", params=params)).status_code == 422
-
-
-# --- PATCH /api/jobs/{id} ----------------------------------------------------------
 
 
 async def test_patch_updates_status(client: httpx.AsyncClient, auth: dict[str, str]) -> None:

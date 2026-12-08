@@ -1,30 +1,26 @@
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, get_args
 
 from sqlalchemy import CheckConstraint, DateTime, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.domain import JobStatus, JobTrack, Market, RejectionReason
 from app.db.base import Base
 
-MARKETS = ("brazil", "international")
-TRACKS = ("frontend", "backend", "fullstack")
-STATUSES = ("new", "applied", "ignored")
-REJECTION_REASONS = ("no_keywords", "below_min_score")
 
-
-def _in(column: str, values: tuple[str, ...]) -> str:
-    return f"{column} IN ({', '.join(repr(v) for v in values)})"
+def _in(column: str, literal: object) -> str:
+    return f"{column} IN ({', '.join(repr(v) for v in get_args(literal))})"
 
 
 class Job(Base):
     __tablename__ = "jobs"
     __table_args__ = (
-        CheckConstraint(_in("market", MARKETS), name="market"),
-        CheckConstraint(_in("track", TRACKS), name="track"),
-        CheckConstraint(_in("status", STATUSES), name="status"),
-        CheckConstraint(f"rejection_reason IS NULL OR {_in('rejection_reason', REJECTION_REASONS)}", name="rejection"),
+        CheckConstraint(_in("market", Market), name="market"),
+        CheckConstraint(_in("track", JobTrack), name="track"),
+        CheckConstraint(_in("status", JobStatus), name="status"),
+        CheckConstraint(f"rejection_reason IS NULL OR {_in('rejection_reason', RejectionReason)}", name="rejection"),
         Index("ix_jobs_listing", "qualified", "market", "score"),
         Index("ix_jobs_status", "status"),
     )
