@@ -1,5 +1,7 @@
 # jobs-analyzer-api
 
+[![CI](https://github.com/natanbtaques/jobs-analyzer-api/actions/workflows/ci.yml/badge.svg)](https://github.com/natanbtaques/jobs-analyzer-api/actions/workflows/ci.yml)
+
 The analysis service of my job scraper. It receives job postings, scores them against my profile, asks an LLM
 for a short analysis of the best ones, and stores everything in PostgreSQL behind a REST API.
 
