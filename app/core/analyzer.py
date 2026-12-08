@@ -98,7 +98,7 @@ async def analyze_batch[T](
     ai: AIAnalyzer,
     settings: Settings,
 ) -> BatchResult[T]:
-    keys = [dedup_key(j.url, j.title, j.company) for j in jobs]
+    keys = [dedup_key(j) for j in jobs]
     existing = await repository.find_by_dedup_keys(list(set(keys)))
 
     new_jobs: dict[str, NewJob] = {}

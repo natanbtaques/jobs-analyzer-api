@@ -28,6 +28,8 @@ class Job(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     dedup_key: Mapped[str] = mapped_column(String(64), unique=True)
     url: Mapped[str | None] = mapped_column(String(2048))
+    external_id: Mapped[str | None] = mapped_column(String(100))
+    posted_at: Mapped[str | None] = mapped_column(String(50))
     title: Mapped[str] = mapped_column(String(300))
     company: Mapped[str] = mapped_column(String(200))
     location: Mapped[str] = mapped_column(String(200))

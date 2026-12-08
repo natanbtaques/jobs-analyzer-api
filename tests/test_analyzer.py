@@ -43,10 +43,20 @@ def pleno_job(n: int, location: str = "Brazil") -> JobPosting:
     )
 
 
-def test_dedup_key_prefers_url_and_normalizes() -> None:
-    assert dedup_key("https://Example.com/jobs/1/#top", "A", "B") == dedup_key("https://example.com/jobs/1", "X", "Y")
-    assert dedup_key(None, "  Dev  React ", "ACME") == dedup_key("", "dev react", "acme")
-    assert dedup_key("https://example.com/jobs/1?id=1", "A", "B") != dedup_key("https://example.com/jobs/1", "A", "B")
+def key(title: str = "A", company: str = "B", url: str | None = None, external_id: str | None = None) -> str:
+    return dedup_key(JobPosting(title, company, "", "", url=url, external_id=external_id))
+
+
+def test_dedup_key_priority_is_external_id_then_url_then_title_company() -> None:
+    assert key(external_id="42", url="https://a.com/1") == key("X", "Y", external_id="42", url="https://b.com/2")
+    assert key(url="https://Example.com/jobs/1/#top") == key("X", "Y", url="https://example.com/jobs/1")
+    assert key("  Dev  React ", "ACME") == key("dev react", "acme")
+
+
+def test_dedup_key_drops_linkedin_tracking_query_only() -> None:
+    linkedin = "https://br.linkedin.com/jobs/view/dev-react-4012345678"
+    assert key(url=f"{linkedin}?refId=abc&trackingId=x%3D%3D&position=3") == key(url=linkedin)
+    assert key(url="https://indeed.com/viewjob?jk=1") != key(url="https://indeed.com/viewjob?jk=2")
 
 
 async def test_batch_scores_dedups_and_runs_ai_on_top_n() -> None:

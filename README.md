@@ -30,8 +30,9 @@ flowchart LR
 
 ### How a job is analyzed
 
-1. **Dedup.** Jobs are matched by URL, or by title + company when there is no URL. A job that is already
-   stored is returned as is (`duplicate: true`), with no re-scoring and no AI call.
+1. **Dedup.** Jobs are matched by the source's job id (`external_id`), then by URL (LinkedIn tracking
+   parameters are ignored), then by title + company. A job that is already stored is returned as is
+   (`duplicate: true`), with no re-scoring and no AI call.
 2. **Market.** The location decides `brazil` or `international`, using the same city list as the scraper.
 3. **Score.** Keyword tiers (title and description weights), then bonuses and penalties: remote/hybrid/onsite,
    seniority by market, gig platforms, work authorization, abroad eligibility, off-stack and off-role titles,
@@ -111,7 +112,10 @@ curl -X POST http://127.0.0.1:8000/api/analyze \
 ```
 
 Field limits: `title` ≤ 300 and `company` ≤ 200 (both required), `location` ≤ 200, `salary` ≤ 200, `url` http(s)
-≤ 2048, `description` ≤ 20,000 (scored and stored truncated to 5,000). Unknown fields are rejected (422).
+≤ 2048, `description` ≤ 20,000 (scored and stored truncated to 5,000), `posted_at` ≤ 50.
+Optional `external_id` (alias `id`) is the job id at the source. Ids that are not `[A-Za-z0-9_-]` are discarded,
+because the scraper generates a random one when LinkedIn sends none. The scraper's `StoredJob` can be posted as
+is: `id` and `postedAt` are read, `salary: "Not listed"` becomes null, and other fields are ignored.
 
 ### Analyze a batch (used by the scraper)
 

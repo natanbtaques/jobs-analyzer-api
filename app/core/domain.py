@@ -17,3 +17,5 @@ class JobPosting:
     description: str
     salary: str | None = None
     url: str | None = None
+    external_id: str | None = None
+    posted_at: str | None = None
