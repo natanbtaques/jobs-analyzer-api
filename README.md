@@ -143,7 +143,8 @@ Returns `{"results": [...same shape as above...], "summary": {"received", "new",
 ### List jobs
 
 ```bash
-curl -H "X-API-Key: $API_KEY" \n  "http://127.0.0.1:8000/api/jobs?market=brazil&min_score=100&status=new&limit=20&offset=0"
+curl -H "X-API-Key: $API_KEY" \
+  "http://127.0.0.1:8000/api/jobs?market=brazil&min_score=100&status=new&limit=20&offset=0"
 ```
 
 Query params: `market` (`brazil` | `international`), `min_score`, `status`, `include_rejected` (default
