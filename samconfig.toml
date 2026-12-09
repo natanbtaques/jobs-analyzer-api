@@ -3,7 +3,7 @@ version = 0.1
 
 [default.global.parameters]
 stack_name = "jobs-analyzer-api"
-region = "us-east-1"
+region = "us-east-2"
 
 [default.build.parameters]
 use_container = true

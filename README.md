@@ -12,8 +12,10 @@ the results.
 
 ## Live demo
 
-- API: `<ApiUrl from the stack outputs>`
-- Interactive docs (Swagger UI): `<ApiUrl>/docs`
+- API: https://071q89nuq0.execute-api.us-east-2.amazonaws.com
+- Interactive docs (Swagger UI): https://071q89nuq0.execute-api.us-east-2.amazonaws.com/docs
+
+Reads (`GET /api/jobs`, `/health`, `/docs`) are public; writes need the `X-API-Key` header.
 
 ## Architecture
 
@@ -215,9 +217,12 @@ How it is tuned for Lambda:
   [samconfig.toml](samconfig.toml) holds no secrets. Note that Lambda env vars are visible in the AWS console to
   anyone with access to the function; SSM Parameter Store or Secrets Manager would be the next step.
 
-Requirements: AWS CLI and SAM CLI configured for `us-east-1`, Docker (the build runs in the arm64 Lambda image),
-and a Neon project in the AWS `us-east-1` region. From the Neon dashboard copy two connection strings: the
-**pooled** one (host contains `-pooler`) for the app, and the **direct** one for migrations.
+Requirements: AWS CLI and SAM CLI, Docker (the build runs in the arm64 Lambda image), and a Neon project.
+The stack is deployed in `us-east-2` (set in `samconfig.toml`), because the AWS account only allows that region.
+The Neon database stays in AWS `us-east-1`, so each query crosses regions (Ohio to Virginia, roughly 10-15 ms per
+round trip). That is fine at this scale; moving Neon to `us-east-2` would remove it.
+
+From the Neon dashboard copy two connection strings: the **pooled** one (host contains `-pooler`) for the app, and the **direct** one for migrations.
 
 ### First deploy
 
