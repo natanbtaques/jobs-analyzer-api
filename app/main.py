@@ -23,7 +23,7 @@ asks an LLM for a short **analysis** of the best ones, and **stores** the result
 2. **Score**: keyword points plus bonuses and penalties. The response explains each one in `breakdown`.
 3. **AI**: the 5 best new jobs of a request get an analysis (company, role, fit, flags).
 
-Write endpoints require the `X-API-Key` header.
+Every `/api` endpoint requires the `X-API-Key` header; `/health` and the docs are public.
 """
 
 OPENAPI_TAGS = [

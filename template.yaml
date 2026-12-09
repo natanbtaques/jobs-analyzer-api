@@ -51,6 +51,10 @@ Resources:
 
   HttpApi:
     Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
 
   ApiFunctionLogGroup:
     Type: AWS::Logs::LogGroup

@@ -8,7 +8,7 @@ from app.api.schemas import NOT_FOUND, UNAUTHORIZED, JobListOut, JobOut, StatusU
 from app.core.domain import JobStatus, Market
 from app.db.repository import JobFilters
 
-router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+router = APIRouter(prefix="/api/jobs", tags=["jobs"], dependencies=[Depends(require_api_key)], responses=UNAUTHORIZED)
 
 
 @router.get("", summary="List analyzed jobs")
@@ -27,12 +27,7 @@ async def list_jobs(
     return JobListOut(total=total, limit=limit, offset=offset, items=[JobOut.model_validate(j) for j in jobs])
 
 
-@router.patch(
-    "/{job_id}",
-    summary="Update a job's status",
-    dependencies=[Depends(require_api_key)],
-    responses={**UNAUTHORIZED, **NOT_FOUND},
-)
+@router.patch("/{job_id}", summary="Update a job's status", responses=NOT_FOUND)
 async def update_job_status(
     job_id: uuid.UUID,
     update: StatusUpdate,

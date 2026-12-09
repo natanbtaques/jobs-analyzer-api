@@ -16,7 +16,7 @@ the results.
 - Health check: https://071q89nuq0.execute-api.us-east-2.amazonaws.com/health
 - Base URL: `https://071q89nuq0.execute-api.us-east-2.amazonaws.com` (no route at `/`; FastAPI handles routing, start at `/docs`)
 
-Reads (`GET /api/jobs`, `/health`, `/docs`) are public; writes need the `X-API-Key` header.
+`/health` and `/docs` are public. Every `/api` endpoint needs the `X-API-Key` header (use **Authorize** in `/docs`).
 
 ## Architecture
 
@@ -72,14 +72,14 @@ Things that were not 1:1:
 
 ## Endpoints
 
-Write endpoints require the `X-API-Key` header. Interactive docs: `http://127.0.0.1:8000/docs`.
+Every `/api` endpoint requires the `X-API-Key` header. Interactive docs: `http://127.0.0.1:8000/docs`.
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/health` | no | API, database and AI status (503 when the DB is down) |
 | POST | `/api/analyze` | key | Analyze one job. 201 when new, 200 when it was already stored |
 | POST | `/api/analyze/batch` | key | Analyze 1–100 jobs. AI runs only on the top 5 |
-| GET | `/api/jobs` | no | List analyzed jobs, ordered by score |
+| GET | `/api/jobs` | key | List analyzed jobs, ordered by score |
 | PATCH | `/api/jobs/{id}` | key | Update the status: `new`, `applied` or `ignored` |
 
 ### Analyze one job
@@ -143,7 +143,7 @@ Returns `{"results": [...same shape as above...], "summary": {"received", "new",
 ### List jobs
 
 ```bash
-curl "http://127.0.0.1:8000/api/jobs?market=brazil&min_score=100&status=new&limit=20&offset=0"
+curl -H "X-API-Key: $API_KEY" \n  "http://127.0.0.1:8000/api/jobs?market=brazil&min_score=100&status=new&limit=20&offset=0"
 ```
 
 Query params: `market` (`brazil` | `international`), `min_score`, `status`, `include_rejected` (default
@@ -266,7 +266,11 @@ deploying the code that needs it.
 ## Security
 
 - Input validated with Pydantic: max lengths, http(s)-only URLs, unknown fields rejected, batches capped at 100.
-- `X-API-Key` required on every write endpoint, compared in constant time.
+- `X-API-Key` required on every `/api` endpoint, reads included (job statuses show where I applied), compared
+  in constant time.
+- API Gateway throttles the whole API to 10 requests/s (burst 20), which caps Lambda and OpenRouter costs and
+  slows down API key guessing. The limit is shared by all clients, not per IP.
+- CI runs `uv audit` on every push and pull request, and weekly, to flag dependencies with known vulnerabilities.
 - CORS restricted to `CORS_ORIGINS`, with only the methods and headers the API uses.
 - Secrets come only from env vars. Logs never include secrets, request bodies or AI output, and SQL errors
   hide bound parameters. Unhandled errors return a generic 500.

@@ -3,6 +3,9 @@ name: CI
 on:
   push:
   pull_request:
+  schedule:
+    # Weekly, so new advisories surface even without pushes
+    - cron: "0 9 * * 1"
 
 permissions:
   contents: read
@@ -38,6 +41,9 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked
+
+      - name: Audit dependencies
+        run: uv audit --locked --preview-features audit-command
 
       - name: Lint
         run: uv run ruff check .

@@ -124,7 +124,8 @@ async def test_long_description_is_truncated(client: httpx.AsyncClient, auth: di
 
 
 @pytest.mark.parametrize("headers", [{}, {"X-API-Key": "wrong"}])
-async def test_write_endpoints_require_api_key(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
+async def test_api_endpoints_require_api_key(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
+    assert (await client.get("/api/jobs", headers=headers)).status_code == 401
     assert (await client.post("/api/analyze", json=PLENO_JOB, headers=headers)).status_code == 401
     assert (await client.post("/api/analyze/batch", json={"jobs": [PLENO_JOB]}, headers=headers)).status_code == 401
     patch = await client.patch(f"/api/jobs/{uuid.uuid4()}", json={"status": "applied"}, headers=headers)
@@ -220,7 +221,7 @@ async def test_batch_stores_scores_when_ai_times_out(
     assert body["summary"]["ai_analyzed"] == 0
     assert fake_openrouter.calls == 2
 
-    stored = (await client.get("/api/jobs")).json()["items"]
+    stored = (await client.get("/api/jobs", headers=auth)).json()["items"]
     assert len(stored) == 2
     assert all(job["score"] > 0 and job["ai_analysis"] is None for job in stored)
 
@@ -236,40 +237,42 @@ async def seed(client: httpx.AsyncClient, auth: dict[str, str]) -> list[dict[str
     return response.json()["results"]
 
 
-async def test_list_is_public_ordered_and_hides_rejected(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+async def test_list_is_ordered_and_hides_rejected(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
     await seed(client, auth)
-    body = (await client.get("/api/jobs")).json()
+    body = (await client.get("/api/jobs", headers=auth)).json()
     assert body["total"] == 3
     scores = [item["score"] for item in body["items"]]
     assert scores == sorted(scores, reverse=True)
     assert all(item["qualified"] for item in body["items"])
 
-    with_rejected = (await client.get("/api/jobs", params={"include_rejected": True})).json()
+    with_rejected = (await client.get("/api/jobs", params={"include_rejected": True}, headers=auth)).json()
     assert with_rejected["total"] == 4
 
 
 async def test_list_filters_and_pagination(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
     results = await seed(client, auth)
-    intl = (await client.get("/api/jobs", params={"market": "international"})).json()
+    intl = (await client.get("/api/jobs", params={"market": "international"}, headers=auth)).json()
     assert [i["market"] for i in intl["items"]] == ["international"]
 
     top_score = max(r["score"] for r in results)
-    high = (await client.get("/api/jobs", params={"min_score": top_score})).json()
+    high = (await client.get("/api/jobs", params={"min_score": top_score}, headers=auth)).json()
     assert high["total"] == 1
 
-    page = (await client.get("/api/jobs", params={"limit": 1, "offset": 1})).json()
+    page = (await client.get("/api/jobs", params={"limit": 1, "offset": 1}, headers=auth)).json()
     assert (page["total"], page["limit"], page["offset"], len(page["items"])) == (3, 1, 1, 1)
 
     await client.patch(f"/api/jobs/{results[0]['id']}", json={"status": "applied"}, headers=auth)
-    applied = (await client.get("/api/jobs", params={"status": "applied"})).json()
+    applied = (await client.get("/api/jobs", params={"status": "applied"}, headers=auth)).json()
     assert [i["id"] for i in applied["items"]] == [results[0]["id"]]
 
 
 @pytest.mark.parametrize(
     "params", [{"limit": 0}, {"limit": 101}, {"offset": -1}, {"market": "mars"}, {"status": "done"}]
 )
-async def test_list_rejects_invalid_params(client: httpx.AsyncClient, params: dict[str, Any]) -> None:
-    assert (await client.get("/api/jobs", params=params)).status_code == 422
+async def test_list_rejects_invalid_params(
+    client: httpx.AsyncClient, auth: dict[str, str], params: dict[str, Any]
+) -> None:
+    assert (await client.get("/api/jobs", params=params, headers=auth)).status_code == 422
 
 
 async def test_patch_updates_status(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
