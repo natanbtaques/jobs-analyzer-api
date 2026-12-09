@@ -257,10 +257,11 @@ fine inside the double quotes.
 
 ```bash
 ./scripts/build_lambda.sh && sam build
-# same read -rsp lines and sam deploy command as above
+sam deploy
 ```
 
-Every deploy must pass all the secret parameters again: values are not stored anywhere outside AWS. When a
+Parameters left out of `--parameter-overrides` keep their current values in the stack, so a code-only deploy needs
+no secrets. To change one, pass only that one, e.g. `sam deploy --parameter-overrides "ApiKey=$API_KEY"`. When a
 change adds a file under `migrations/versions/`, run `./scripts/migrate.sh` with the direct URL **before**
 deploying the code that needs it.
 
