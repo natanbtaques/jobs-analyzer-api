@@ -6,11 +6,12 @@ import httpx
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.api.routes import analyze, health, jobs
 from app.config import Settings, get_settings
 from app.core.ai import AIAnalyzer
+from app.db.engine import build_engine
 
 logger = logging.getLogger(__name__)
 
@@ -36,8 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
 
     # Built here, not in lifespan, because Mangum runs with lifespan="off"; neither call does I/O.
-    # hide_parameters keeps job data out of SQLAlchemy error messages.
-    engine = create_async_engine(settings.database_url, pool_pre_ping=True, hide_parameters=True)
+    engine = build_engine(settings)
     http_client = httpx.AsyncClient()
 
     @asynccontextmanager

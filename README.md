@@ -10,6 +10,11 @@ The scoring and AI logic were first written in TypeScript inside the scraper
 separate service. The TypeScript scraper will collect jobs and send them here, and a React dashboard will read
 the results.
 
+## Live demo
+
+- API: `<ApiUrl from the stack outputs>`
+- Interactive docs (Swagger UI): `<ApiUrl>/docs`
+
 ## Architecture
 
 ```mermaid
@@ -181,13 +186,76 @@ uv run pytest            # API tests need the DB container and TEST_DATABASE_URL
 | `API_KEY` | yes | Shared secret for the `X-API-Key` header (16+ chars). The app does not start without it |
 | `OPENROUTER_API_KEY` | no | Enables AI analysis. Without it, jobs are only scored |
 | `CORS_ORIGINS` | no | Comma-separated allowed origins, e.g. `http://localhost:5173`. Empty disables CORS |
+| `DATABASE_SSLMODE` | no | libpq `sslmode` forced on every connection (`require` on Lambda). Unset: the URL decides |
+| `DATABASE_NULL_POOL` | no | `true` opens one connection per request instead of pooling (used on Lambda) |
 | `TEST_DATABASE_URL` | tests | Database used (and truncated) by pytest |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | compose | Credentials for the Postgres container |
 | `POSTGRES_PORT` | no | Host port for the container (default 5432) |
 
 Use `127.0.0.1` rather than `localhost` in the URLs: compose binds IPv4 only, and `localhost` may try IPv6 first.
-Tunables (AI model, token limit, timeout, top N, per-market limits) live in `app/config.py` and can also be
-overridden by env vars of the same name (e.g. `AI_MODEL`).
+Tunables (AI model, token limit, timeout, concurrency, top N, per-market limits) live in `app/config.py` and can
+also be overridden by env vars of the same name (e.g. `AI_MODEL`). `DATABASE_URL` may start with `postgres://`,
+`postgresql://` or `postgresql+psycopg://`: the first two are switched to the psycopg driver.
+
+## Deploy (AWS Lambda + Neon)
+
+The API runs as one Lambda function (Python 3.12, arm64) behind an API Gateway HTTP API, defined in
+[template.yaml](template.yaml). The database is [Neon](https://neon.tech) serverless Postgres.
+
+How it is tuned for Lambda:
+
+- **Database:** the function connects through Neon's **pooled** URL with `NullPool` (one short connection per
+  request, pooled by Neon instead of a stale in-process pool), `sslmode=require`, and psycopg's prepared
+  statements turned off, which PgBouncer in transaction mode does not support.
+- **Time limit:** API Gateway cuts requests at 30 s. AI calls run concurrently (at most `AI_CONCURRENCY=5`), and
+  each one is capped at `AI_TIMEOUT_MS=10000`. With the default top 5 that is one round, about 10 s at worst. A job
+  whose AI call times out is still stored with its score and `ai_analysis: null`. Every 5 extra in `AI_TOP_N`
+  adds a round of up to 10 s.
+- **Secrets:** they are CloudFormation parameters with `NoEcho`, passed on the command line at deploy time.
+  [samconfig.toml](samconfig.toml) holds no secrets. Note that Lambda env vars are visible in the AWS console to
+  anyone with access to the function; SSM Parameter Store or Secrets Manager would be the next step.
+
+Requirements: AWS CLI and SAM CLI configured for `us-east-1`, Docker (the build runs in the arm64 Lambda image),
+and a Neon project in the AWS `us-east-1` region. From the Neon dashboard copy two connection strings: the
+**pooled** one (host contains `-pooler`) for the app, and the **direct** one for migrations.
+
+### First deploy
+
+```bash
+# 1. Create the tables, using the direct (non-pooled) URL
+read -rsp "Neon direct DATABASE_URL: " DATABASE_URL; echo; export DATABASE_URL
+./scripts/migrate.sh
+unset DATABASE_URL
+
+# 2. Build: stage app/ + locked dependencies in build/lambda, then build in the arm64 container
+./scripts/build_lambda.sh
+sam build
+
+# 3. Deploy, typing the secrets instead of saving them anywhere
+read -rsp "Neon pooled DATABASE_URL: " DATABASE_URL; echo
+read -rsp "API_KEY: " API_KEY; echo
+read -rsp "OPENROUTER_API_KEY: " OPENROUTER_API_KEY; echo
+sam deploy --parameter-overrides   "DatabaseUrl=$DATABASE_URL"   "ApiKey=$API_KEY"   "OpenRouterApiKey=$OPENROUTER_API_KEY"   "CorsOrigins=http://localhost:5173"
+unset DATABASE_URL API_KEY OPENROUTER_API_KEY
+```
+
+SAM rejects an empty value (`OpenRouterApiKey=`), so to deploy without AI, leave that line out; the
+parameter then defaults to empty. Values with `?`, `&`, `=` or commas (Neon URLs, several CORS origins) are
+fine inside the double quotes.
+
+`sam deploy` shows the change set and asks for confirmation. The `ApiUrl` output is the base URL: check
+`<ApiUrl>/health`, then open `<ApiUrl>/docs`.
+
+### Later deploys
+
+```bash
+./scripts/build_lambda.sh && sam build
+# same read -rsp lines and sam deploy command as above
+```
+
+Every deploy must pass all the secret parameters again: values are not stored anywhere outside AWS. When a
+change adds a file under `migrations/versions/`, run `./scripts/migrate.sh` with the direct URL **before**
+deploying the code that needs it.
 
 ## Security
 
@@ -205,8 +273,7 @@ overridden by env vars of the same name (e.g. `AI_MODEL`).
   Mapping from the scraper's `StoredJob`: `id` → `external_id` (omit it when the scraper generated a random
   fallback), `postedAt` → `posted_at`, omit `salary` when it is empty or `"Not listed"`, and drop `applicants`,
   `scrapedAt` and `searchQuery`.
-- **AWS Lambda with SAM:** `app/lambda_handler.handler` is ready. Next: a SAM template (API Gateway HTTP API +
-  Lambda), secrets in SSM Parameter Store or Secrets Manager, RDS/Aurora Serverless or Neon for Postgres, and
-  migrations run from CI. Add rate limiting at API Gateway.
+- **Secrets in SSM Parameter Store or Secrets Manager** instead of Lambda env vars, rate limiting at API
+  Gateway, and migrations run from CI.
 - **React dashboard:** list and filter jobs from `GET /api/jobs`, show the score breakdown and AI analysis, and
   mark jobs as applied or ignored with `PATCH /api/jobs/{id}`.

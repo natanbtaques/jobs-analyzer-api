@@ -4,6 +4,7 @@ from alembic import context
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import create_engine, pool
 
+from app.config import normalize_database_url
 from app.db import models  # noqa: F401  (registers the tables on Base.metadata)
 from app.db.base import Base
 
@@ -19,7 +20,8 @@ class MigrationSettings(BaseSettings):
 
 def database_url() -> str:
     # Tests pass the URL through the Alembic config; otherwise read DATABASE_URL
-    return config.get_main_option("sqlalchemy.url") or MigrationSettings().database_url  # type: ignore[call-arg]
+    url = config.get_main_option("sqlalchemy.url") or MigrationSettings().database_url  # type: ignore[call-arg]
+    return normalize_database_url(url)
 
 
 def run_migrations_offline() -> None:

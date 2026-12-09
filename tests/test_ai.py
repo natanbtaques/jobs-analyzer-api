@@ -1,5 +1,7 @@
+import asyncio
 import json
 import logging
+import time
 
 import httpx
 import pytest
@@ -92,3 +94,32 @@ async def test_analyze_top_keeps_order_and_isolates_failures() -> None:
     jobs = [JOB, JobPosting("bad", "X", "Brazil", "React"), JOB]
     results = await make_ai(make_settings(), handler).analyze_top(jobs)
     assert [r is not None for r in results] == [True, False, True]
+
+
+async def test_runs_at_most_five_calls_at_once() -> None:
+    in_flight = peak = 0
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.02)
+        in_flight -= 1
+        return chat_response()
+
+    results = await make_ai(make_settings(), handler).analyze_top([JOB] * 8)
+    assert all(results)
+    assert peak == 5
+
+
+async def test_a_hanging_call_times_out_without_holding_the_others() -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if b"Title: slow" in request.content:
+            await asyncio.sleep(10)
+        return chat_response()
+
+    jobs = [JOB, JobPosting("slow", "X", "Brazil", "React"), JOB]
+    started = time.perf_counter()
+    results = await make_ai(make_settings(ai_timeout_ms=100), handler).analyze_top(jobs)
+    assert [r is not None for r in results] == [True, False, True]
+    assert time.perf_counter() - started < 1

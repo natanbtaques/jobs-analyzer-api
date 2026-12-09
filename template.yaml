@@ -1,0 +1,64 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: jobs-analyzer-api - FastAPI on AWS Lambda behind an API Gateway HTTP API
+
+Parameters:
+  DatabaseUrl:
+    Type: String
+    NoEcho: true
+    Description: Neon pooled connection URL (postgresql://...-pooler...)
+  ApiKey:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+    Description: Shared secret clients send in the X-API-Key header
+  OpenRouterApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Optional. Without it jobs are scored but not analyzed by AI
+  CorsOrigins:
+    Type: String
+    Default: ""
+    Description: Comma-separated allowed origins (empty disables CORS)
+
+Resources:
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: build/lambda
+      Handler: app.lambda_handler.handler
+      Runtime: python3.12
+      Architectures:
+        - arm64
+      MemorySize: 512
+      Timeout: 30
+      Environment:
+        Variables:
+          DATABASE_URL: !Ref DatabaseUrl
+          API_KEY: !Ref ApiKey
+          OPENROUTER_API_KEY: !Ref OpenRouterApiKey
+          CORS_ORIGINS: !Ref CorsOrigins
+          DATABASE_SSLMODE: require
+          DATABASE_NULL_POOL: "true"
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: $default
+            Method: ANY
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+
+  ApiFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ApiFunction}
+      RetentionInDays: 14
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the API (Swagger UI at /docs)
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com

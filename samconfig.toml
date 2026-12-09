@@ -1,0 +1,14 @@
+# Secrets are not stored here: pass them with --parameter-overrides (see README "Deploy").
+version = 0.1
+
+[default.global.parameters]
+stack_name = "jobs-analyzer-api"
+region = "us-east-1"
+
+[default.build.parameters]
+use_container = true
+
+[default.deploy.parameters]
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true

@@ -7,7 +7,7 @@ from fastapi import FastAPI
 
 from app.main import create_app
 from tests.conftest import FakeOpenRouter
-from tests.helpers import make_settings
+from tests.helpers import make_ai, make_settings
 
 PLENO_JOB: dict[str, Any] = {
     "title": "Desenvolvedor Front-end Pleno (React)",
@@ -205,6 +205,24 @@ async def test_batch_runs_ai_only_on_top_five(
     assert again["summary"]["new"] == 0
     assert again["summary"]["duplicates"] == 3
     assert fake_openrouter.calls == 5
+
+
+async def test_batch_stores_scores_when_ai_times_out(
+    app: FastAPI, client: httpx.AsyncClient, auth: dict[str, str], fake_openrouter: FakeOpenRouter
+) -> None:
+    app.state.ai = make_ai(make_settings(ai_timeout_ms=100), fake_openrouter.handler)
+    fake_openrouter.delay_s = 10
+
+    response = await client.post("/api/analyze/batch", json={"jobs": [pleno(1), pleno(2)]}, headers=auth)
+    body = response.json()
+    assert response.status_code == 200
+    assert body["summary"]["qualified"] == 2
+    assert body["summary"]["ai_analyzed"] == 0
+    assert fake_openrouter.calls == 2
+
+    stored = (await client.get("/api/jobs")).json()["items"]
+    assert len(stored) == 2
+    assert all(job["score"] > 0 and job["ai_analysis"] is None for job in stored)
 
 
 async def seed(client: httpx.AsyncClient, auth: dict[str, str]) -> list[dict[str, Any]]:

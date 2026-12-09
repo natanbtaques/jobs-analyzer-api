@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
@@ -8,7 +8,7 @@ from app.core.ai import AIAnalyzer
 
 TEST_API_KEY = "test-api-key-0123456789abcdef"
 AI_ANSWER = "COMPANY: Acme builds apps.\nROLE: Ship features.\nFIT: Strong match.\nFLAGS: None."
-Handler = Callable[[httpx.Request], httpx.Response]
+Handler = Callable[[httpx.Request], httpx.Response | Awaitable[httpx.Response]]
 
 
 def make_settings(

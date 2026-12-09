@@ -78,29 +78,18 @@ class AIAnalyzer:
     def model(self) -> str:
         return self._settings.ai_model
 
-    async def _analyze_one(self, job: JobPosting, api_key: str) -> AIAnalysis | None:
-        settings = self._settings
-        try:
-            response = await self._http.post(
-                settings.openrouter_url,
-                headers={"Authorization": f"Bearer {api_key}"},
-                json={
-                    "model": settings.ai_model,
-                    "max_tokens": settings.ai_max_tokens,
-                    "temperature": settings.ai_temperature,
-                    "messages": [
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": build_user_prompt(job)},
-                    ],
-                },
-                timeout=settings.ai_timeout_ms / 1000,
-            )
-        except httpx.TimeoutException:
-            logger.error("AI analysis timed out for %r", job.title)
-            return None
-        except httpx.HTTPError as exc:
-            logger.error("AI analysis error for %r: %s", job.title, type(exc).__name__)
-            return None
+    async def _analyze_one(self, job: JobPosting, api_key: str, slots: asyncio.Semaphore) -> AIAnalysis | None:
+        async with slots:
+            try:
+                # httpx's timeout applies per read; this caps the whole call, including a slowly trickling response
+                async with asyncio.timeout(self._settings.ai_timeout_ms / 1000):
+                    response = await self._request(job, api_key)
+            except (TimeoutError, httpx.TimeoutException):
+                logger.error("AI analysis timed out for %r", job.title)
+                return None
+            except httpx.HTTPError as exc:
+                logger.error("AI analysis error for %r: %s", job.title, type(exc).__name__)
+                return None
 
         if response.is_error:
             logger.error("AI analysis failed for %r: HTTP %s", job.title, response.status_code)
@@ -115,13 +104,31 @@ class AIAnalyzer:
             return None
         return parse_ai_response(content)
 
+    async def _request(self, job: JobPosting, api_key: str) -> httpx.Response:
+        settings = self._settings
+        return await self._http.post(
+            settings.openrouter_url,
+            headers={"Authorization": f"Bearer {api_key}"},
+            json={
+                "model": settings.ai_model,
+                "max_tokens": settings.ai_max_tokens,
+                "temperature": settings.ai_temperature,
+                "messages": [
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": build_user_prompt(job)},
+                ],
+            },
+            timeout=settings.ai_timeout_ms / 1000,
+        )
+
     async def analyze_top(self, jobs: Sequence[JobPosting]) -> list[AIAnalysis | None]:
         key = self._settings.openrouter_api_key
         if key is None or not key.get_secret_value():
             logger.info("No OPENROUTER_API_KEY — skipping AI analysis")
             return [None] * len(jobs)
         logger.info("Running AI analysis on %d jobs", len(jobs))
+        slots = asyncio.Semaphore(self._settings.ai_concurrency)
         results = await asyncio.gather(
-            *(self._analyze_one(job, key.get_secret_value()) for job in jobs), return_exceptions=True
+            *(self._analyze_one(job, key.get_secret_value(), slots) for job in jobs), return_exceptions=True
         )
         return [r if isinstance(r, AIAnalysis) else None for r in results]

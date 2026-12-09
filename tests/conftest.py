@@ -56,9 +56,11 @@ class FakeOpenRouter:
     def __init__(self) -> None:
         self.calls = 0
         self.status_code = 200
+        self.delay_s = 0.0
 
-    def handler(self, request: httpx.Request) -> httpx.Response:
+    async def handler(self, request: httpx.Request) -> httpx.Response:
         self.calls += 1
+        await asyncio.sleep(self.delay_s)
         return chat_response() if self.status_code == 200 else httpx.Response(self.status_code)
 
 
