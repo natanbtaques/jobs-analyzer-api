@@ -12,8 +12,9 @@ the results.
 
 ## Live demo
 
-- API: https://071q89nuq0.execute-api.us-east-2.amazonaws.com
 - Interactive docs (Swagger UI): https://071q89nuq0.execute-api.us-east-2.amazonaws.com/docs
+- Health check: https://071q89nuq0.execute-api.us-east-2.amazonaws.com/health
+- Base URL: `https://071q89nuq0.execute-api.us-east-2.amazonaws.com` (no route at `/`; FastAPI handles routing, start at `/docs`)
 
 Reads (`GET /api/jobs`, `/health`, `/docs`) are public; writes need the `X-API-Key` header.
 
