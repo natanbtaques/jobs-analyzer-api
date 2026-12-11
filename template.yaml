@@ -16,7 +16,12 @@ Parameters:
     Type: String
     NoEcho: true
     Default: ""
-    Description: Optional. Without it jobs are scored but not analyzed by AI
+    Description: Optional. First AI provider (free model)
+  GeminiApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Optional. Fallback AI provider. Without both AI keys jobs are scored but not analyzed
   CorsOrigins:
     Type: String
     Default: ""
@@ -38,6 +43,7 @@ Resources:
           DATABASE_URL: !Ref DatabaseUrl
           API_KEY: !Ref ApiKey
           OPENROUTER_API_KEY: !Ref OpenRouterApiKey
+          GEMINI_API_KEY: !Ref GeminiApiKey
           CORS_ORIGINS: !Ref CorsOrigins
           DATABASE_SSLMODE: require
           DATABASE_NULL_POOL: "true"

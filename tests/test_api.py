@@ -61,7 +61,7 @@ async def test_analyze_scores_stores_and_runs_ai(
         "role": "Ship features.",
         "fit": "Strong match.",
         "flags": "None.",
-        "model": "google/gemini-2.5-flash-lite",
+        "model": "meta/muse-ember-1.1:free",
     }
     assert fake_openrouter.calls == 1
 

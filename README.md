@@ -25,7 +25,7 @@ flowchart LR
     LI[LinkedIn via Apify] --> TS[jobs-scraper-ai<br/>TypeScript scraper]
     TS -- "POST /api/analyze/batch" --> API[jobs-analyzer-api<br/>FastAPI]
     API --> SC[core/scoring<br/>keyword tiers, bonuses, penalties]
-    API --> AI[core/ai<br/>OpenRouter, top N only]
+    API --> AI[core/ai<br/>OpenRouter → Gemini, top N only]
     API --> DB[(PostgreSQL)]
     UI[React dashboard] -- "GET /api/jobs<br/>PATCH /api/jobs/:id" --> API
 ```
@@ -33,7 +33,7 @@ flowchart LR
 | Layer | Path | Responsibility |
 |---|---|---|
 | HTTP | `app/api/` | Routes, Pydantic schemas, API key and DB session dependencies |
-| Domain | `app/core/` | Pure scoring (`scoring/`), OpenRouter client (`ai.py`), pipeline (`analyzer.py`), dedup |
+| Domain | `app/core/` | Pure scoring (`scoring/`), AI client with provider fallback (`ai.py`), pipeline (`analyzer.py`), dedup |
 | Storage | `app/db/` | SQLAlchemy 2.0 async models, repository |
 | Schema | `migrations/` | Alembic migrations |
 | Lambda | `app/lambda_handler.py` | Mangum adapter, ready for AWS Lambda |
@@ -49,7 +49,10 @@ flowchart LR
    candidate requirements, foreign location. Jobs below `MIN_SCORE` (30) are stored with `qualified: false` and a
    `rejection_reason`. Every response includes a `breakdown` of the keywords and rules that built the score.
 4. **AI.** Within a batch the best 20 Brazil and 20 international jobs are kept, and the top 5 overall get an
-   OpenRouter analysis (company, role, fit, flags). Without `OPENROUTER_API_KEY` this step is skipped.
+   AI analysis (company, role, fit, flags), using free models only, as the scraper does: OpenRouter
+   `meta/muse-ember-1.1:free` first, then Gemini `gemini-3.5-flash-lite` (up to 2 attempts) when OpenRouter
+   fails or hits its daily cap. The answering model is saved in `ai_analysis.model`. Without `OPENROUTER_API_KEY`
+   and `GEMINI_API_KEY` this step is skipped.
 
 ### Porting notes
 
@@ -115,7 +118,7 @@ curl -X POST http://127.0.0.1:8000/api/analyze \
       { "rule": "seniority", "points": 60, "reason": "pleno/mid-level" }
     ]
   },
-  "ai_analysis": { "company": "…", "role": "…", "fit": "…", "flags": "…", "model": "google/gemini-2.5-flash-lite" },
+  "ai_analysis": { "company": "…", "role": "…", "fit": "…", "flags": "…", "model": "meta/muse-ember-1.1:free" },
   "status": "new",
   "…": "title, company, location, url, salary, description, created_at, updated_at"
 }
@@ -188,7 +191,8 @@ uv run pytest            # API tests need the DB container and TEST_DATABASE_URL
 |---|---|---|
 | `DATABASE_URL` | yes | SQLAlchemy URL with the psycopg driver, e.g. `postgresql+psycopg://user:pass@127.0.0.1:5432/jobs_analyzer` |
 | `API_KEY` | yes | Shared secret for the `X-API-Key` header (16+ chars). The app does not start without it |
-| `OPENROUTER_API_KEY` | no | Enables AI analysis. Without it, jobs are only scored |
+| `OPENROUTER_API_KEY` | no | First AI provider (free model). Without it and `GEMINI_API_KEY`, jobs are only scored |
+| `GEMINI_API_KEY` | no | Google AI Studio key, the fallback AI provider (free tier, no billing account) |
 | `CORS_ORIGINS` | no | Comma-separated allowed origins, e.g. `http://localhost:5173`. Empty disables CORS |
 | `DATABASE_SSLMODE` | no | libpq `sslmode` forced on every connection (`require` on Lambda). Unset: the URL decides |
 | `DATABASE_NULL_POOL` | no | `true` opens one connection per request instead of pooling (used on Lambda) |
@@ -198,7 +202,7 @@ uv run pytest            # API tests need the DB container and TEST_DATABASE_URL
 
 Use `127.0.0.1` rather than `localhost` in the URLs: compose binds IPv4 only, and `localhost` may try IPv6 first.
 Tunables (AI model, token limit, timeout, concurrency, top N, per-market limits) live in `app/config.py` and can
-also be overridden by env vars of the same name (e.g. `AI_MODEL`). `DATABASE_URL` may start with `postgres://`,
+also be overridden by env vars of the same name (e.g. `OPENROUTER_MODEL`). `DATABASE_URL` may start with `postgres://`,
 `postgresql://` or `postgresql+psycopg://`: the first two are switched to the psycopg driver.
 
 ## Deploy (AWS Lambda + Neon)
@@ -212,9 +216,10 @@ How it is tuned for Lambda:
   request, pooled by Neon instead of a stale in-process pool), `sslmode=require`, and psycopg's prepared
   statements turned off, which PgBouncer in transaction mode does not support.
 - **Time limit:** API Gateway cuts requests at 30 s. AI calls run concurrently (at most `AI_CONCURRENCY=5`), and
-  each one is capped at `AI_TIMEOUT_MS=10000`. With the default top 5 that is one round, about 10 s at worst. A job
-  whose AI call times out is still stored with its score and `ai_analysis: null`. Every 5 extra in `AI_TOP_N`
-  adds a round of up to 10 s.
+  each job gets one deadline of `AI_TIMEOUT_MS=20000` for the whole chain: OpenRouter (12 s), then Gemini (8 s
+  per attempt, 2 attempts). The scraper's chain can take 42 s, so the API cuts it shorter. With the default top 5
+  that is one round, about 20 s at worst. A job whose AI runs out of time is still stored with its score and
+  `ai_analysis: null`. Every 5 extra in `AI_TOP_N` adds a round of up to 20 s, which would go over the limit.
 - **Secrets:** they are CloudFormation parameters with `NoEcho`, passed on the command line at deploy time.
   [samconfig.toml](samconfig.toml) holds no secrets. Note that Lambda env vars are visible in the AWS console to
   anyone with access to the function; SSM Parameter Store or Secrets Manager would be the next step.
@@ -242,12 +247,18 @@ sam build
 read -rsp "Neon pooled DATABASE_URL: " DATABASE_URL; echo
 read -rsp "API_KEY: " API_KEY; echo
 read -rsp "OPENROUTER_API_KEY: " OPENROUTER_API_KEY; echo
-sam deploy --parameter-overrides   "DatabaseUrl=$DATABASE_URL"   "ApiKey=$API_KEY"   "OpenRouterApiKey=$OPENROUTER_API_KEY"   "CorsOrigins=http://localhost:5173"
-unset DATABASE_URL API_KEY OPENROUTER_API_KEY
+read -rsp "GEMINI_API_KEY: " GEMINI_API_KEY; echo
+sam deploy --parameter-overrides \
+  "DatabaseUrl=$DATABASE_URL" \
+  "ApiKey=$API_KEY" \
+  "OpenRouterApiKey=$OPENROUTER_API_KEY" \
+  "GeminiApiKey=$GEMINI_API_KEY" \
+  "CorsOrigins=http://localhost:5173"
+unset DATABASE_URL API_KEY OPENROUTER_API_KEY GEMINI_API_KEY
 ```
 
-SAM rejects an empty value (`OpenRouterApiKey=`), so to deploy without AI, leave that line out; the
-parameter then defaults to empty. Values with `?`, `&`, `=` or commas (Neon URLs, several CORS origins) are
+SAM rejects an empty value (`OpenRouterApiKey=`), so to deploy without one of the AI keys, leave its line out;
+the parameter then defaults to empty. Values with `?`, `&`, `=` or commas (Neon URLs, several CORS origins) are
 fine inside the double quotes.
 
 `sam deploy` shows the change set and asks for confirmation. The `ApiUrl` output is the base URL: check
@@ -270,7 +281,7 @@ deploying the code that needs it.
 - Input validated with Pydantic: max lengths, http(s)-only URLs, unknown fields rejected, batches capped at 100.
 - `X-API-Key` required on every `/api` endpoint, reads included (job statuses show where I applied), compared
   in constant time.
-- API Gateway throttles the whole API to 10 requests/s (burst 20), which caps Lambda and OpenRouter costs and
+- API Gateway throttles the whole API to 10 requests/s (burst 20), which caps Lambda costs and AI usage and
   slows down API key guessing. The limit is shared by all clients, not per IP.
 - CI runs `uv audit` on every push and pull request, and weekly, to flag dependencies with known vulnerabilities.
 - CORS restricted to `CORS_ORIGINS`, with only the methods and headers the API uses.

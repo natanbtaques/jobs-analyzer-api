@@ -109,7 +109,7 @@ async def analyze_batch[T](
     for_ai = select_for_ai(list(new_jobs.values()), settings)
     for job, analysis in zip(for_ai, await ai.analyze_top(for_ai), strict=True):
         if analysis is not None:
-            job.ai_analysis = analysis.to_dict(ai.model)
+            job.ai_analysis = analysis.to_dict()
 
     summary = BatchSummary(received=len(jobs))
     stored: dict[str, tuple[T, bool]] = {key: (job, False) for key, job in existing.items()}

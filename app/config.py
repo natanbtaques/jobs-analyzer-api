@@ -24,15 +24,25 @@ class Settings(BaseSettings):
     database_null_pool: bool = False
     api_key: SecretStr = Field(min_length=16)
     openrouter_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
     cors_origins: str = ""
 
-    ai_model: str = "google/gemini-2.5-flash-lite"
+    # Free models only: the OpenRouter key has no credit, so a paid model answers 402
+    openrouter_url: str = "https://openrouter.ai/api/v1/chat/completions"
+    openrouter_model: str = "meta/muse-ember-1.1:free"
+    openrouter_timeout_ms: int = 12000
+    openrouter_reasoning_tokens: int = 1700
+    gemini_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_timeout_ms: int = 8000
+    gemini_max_attempts: int = Field(default=2, ge=1)
+    ai_retry_delay_ms: int = 1000
+    # Budget for one job across every provider and retry
+    ai_timeout_ms: int = 20000
     ai_max_tokens: int = 400
-    ai_timeout_ms: int = 10000
     ai_concurrency: int = Field(default=5, ge=1)
     ai_temperature: float = 0.3
     ai_top_n: int = 5
-    openrouter_url: str = "https://openrouter.ai/api/v1/chat/completions"
     max_brazil_jobs: int = 20
     max_abroad_jobs: int = 20
     description_max_chars: int = 5000
@@ -44,7 +54,8 @@ class Settings(BaseSettings):
 
     @property
     def ai_enabled(self) -> bool:
-        return bool(self.openrouter_api_key and self.openrouter_api_key.get_secret_value())
+        keys = (self.openrouter_api_key, self.gemini_api_key)
+        return any(key and key.get_secret_value() for key in keys)
 
     @property
     def cors_origin_list(self) -> list[str]:

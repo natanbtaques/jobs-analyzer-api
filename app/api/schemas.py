@@ -132,4 +132,4 @@ class JobListOut(BaseModel):
 class HealthOut(BaseModel):
     status: Literal["ok", "degraded"]
     db: Literal["ok", "error"]
-    ai_enabled: bool = Field(description="False when `OPENROUTER_API_KEY` is not set")
+    ai_enabled: bool = Field(description="False when neither `OPENROUTER_API_KEY` nor `GEMINI_API_KEY` is set")

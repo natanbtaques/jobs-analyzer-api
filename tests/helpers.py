@@ -12,9 +12,18 @@ Handler = Callable[[httpx.Request], httpx.Response | Awaitable[httpx.Response]]
 
 
 def make_settings(
-    database_url: str = "postgresql+psycopg://u:p@127.0.0.1:1/db", openrouter_key: str | None = "sk-test", **extra: Any
+    database_url: str = "postgresql+psycopg://u:p@127.0.0.1:1/db",
+    openrouter_key: str | None = "sk-test",
+    gemini_key: str | None = None,
+    **extra: Any,
 ) -> Settings:
-    return Settings(database_url=database_url, api_key=TEST_API_KEY, openrouter_api_key=openrouter_key, **extra)
+    return Settings(
+        database_url=database_url,
+        api_key=TEST_API_KEY,
+        openrouter_api_key=openrouter_key,
+        gemini_api_key=gemini_key,
+        **extra,
+    )
 
 
 def chat_response(content: str = AI_ANSWER) -> httpx.Response:

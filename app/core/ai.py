@@ -1,9 +1,10 @@
-"""OpenRouter job analysis, ported from analyzeOneJob/analyzeTopJobs in jobs-scraper-ai/lib/ai.ts."""
+"""Job analysis with free models, ported from analyzeOneJob/analyzeTopJobs in jobs-scraper-ai/lib/ai.ts."""
 
 import asyncio
 import logging
-from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from typing import Any
 
 import httpx
 
@@ -40,9 +41,23 @@ class AIAnalysis:
     fit: str
     flags: str
     raw: str
+    model: str = ""
 
-    def to_dict(self, model: str) -> dict[str, str]:
-        return {**asdict(self), "model": model}
+    def to_dict(self) -> dict[str, str]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
+class AIProvider:
+    name: str
+    url: str
+    model: str
+    api_key: str
+    timeout_s: float
+    max_attempts: int
+    # Reasoning models spend tokens thinking before they answer; without the extra room the answer comes back cut
+    reasoning_tokens: int = 0
+    extra_body: Mapping[str, Any] = field(default_factory=dict)
 
 
 def build_user_prompt(job: JobPosting) -> str:
@@ -55,7 +70,7 @@ Description:
 {job.description}"""
 
 
-def parse_ai_response(raw: str) -> AIAnalysis:
+def parse_ai_response(raw: str, model: str = "") -> AIAnalysis:
     fields = {"COMPANY:": "", "ROLE:": "", "FIT:": "", "FLAGS:": ""}
     for line in raw.strip().split("\n"):
         for prefix in fields:
@@ -65,70 +80,123 @@ def parse_ai_response(raw: str) -> AIAnalysis:
 
     company, role, fit, flags = fields.values()
     if not company and not role and not fit:
-        return AIAnalysis(company=raw[:500], role="", fit="", flags="", raw=raw)
-    return AIAnalysis(company=company, role=role, fit=fit, flags=flags, raw=raw)
+        return AIAnalysis(company=raw[:500], role="", fit="", flags="", raw=raw, model=model)
+    return AIAnalysis(company=company, role=role, fit=fit, flags=flags, raw=raw, model=model)
+
+
+# Free tiers fail in bursts: OpenRouter's daily cap (429) and Gemini's "high demand" (503)
+RETRYABLE_STATUSES = frozenset({429, 503})
+
+
+def providers_from(settings: Settings) -> list[AIProvider]:
+    """The providers with a key, in the order they are tried."""
+    providers = []
+    if settings.openrouter_api_key and settings.openrouter_api_key.get_secret_value():
+        providers.append(
+            AIProvider(
+                name="OpenRouter",
+                url=settings.openrouter_url,
+                model=settings.openrouter_model,
+                api_key=settings.openrouter_api_key.get_secret_value(),
+                timeout_s=settings.openrouter_timeout_ms / 1000,
+                max_attempts=1,
+                reasoning_tokens=settings.openrouter_reasoning_tokens,
+                extra_body={"reasoning": {"effort": "low"}},
+            )
+        )
+    if settings.gemini_api_key and settings.gemini_api_key.get_secret_value():
+        providers.append(
+            AIProvider(
+                name="Gemini",
+                url=settings.gemini_url,
+                model=settings.gemini_model,
+                api_key=settings.gemini_api_key.get_secret_value(),
+                timeout_s=settings.gemini_timeout_ms / 1000,
+                max_attempts=settings.gemini_max_attempts,
+            )
+        )
+    return providers
 
 
 class AIAnalyzer:
     def __init__(self, settings: Settings, http_client: httpx.AsyncClient) -> None:
         self._settings = settings
         self._http = http_client
-
-    @property
-    def model(self) -> str:
-        return self._settings.ai_model
-
-    async def _analyze_one(self, job: JobPosting, api_key: str, slots: asyncio.Semaphore) -> AIAnalysis | None:
-        async with slots:
-            try:
-                # httpx's timeout applies per read; this caps the whole call, including a slowly trickling response
-                async with asyncio.timeout(self._settings.ai_timeout_ms / 1000):
-                    response = await self._request(job, api_key)
-            except (TimeoutError, httpx.TimeoutException):
-                logger.error("AI analysis timed out for %r", job.title)
-                return None
-            except httpx.HTTPError as exc:
-                logger.error("AI analysis error for %r: %s", job.title, type(exc).__name__)
-                return None
-
-        if response.is_error:
-            logger.error("AI analysis failed for %r: HTTP %s", job.title, response.status_code)
-            return None
-
-        try:
-            content = response.json()["choices"][0]["message"]["content"]
-        except (ValueError, KeyError, IndexError, TypeError):
-            content = None
-        if not isinstance(content, str) or not content:
-            logger.error("AI returned empty content for %r", job.title)
-            return None
-        return parse_ai_response(content)
-
-    async def _request(self, job: JobPosting, api_key: str) -> httpx.Response:
-        settings = self._settings
-        return await self._http.post(
-            settings.openrouter_url,
-            headers={"Authorization": f"Bearer {api_key}"},
-            json={
-                "model": settings.ai_model,
-                "max_tokens": settings.ai_max_tokens,
-                "temperature": settings.ai_temperature,
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": build_user_prompt(job)},
-                ],
-            },
-            timeout=settings.ai_timeout_ms / 1000,
-        )
+        self._providers = providers_from(settings)
 
     async def analyze_top(self, jobs: Sequence[JobPosting]) -> list[AIAnalysis | None]:
-        key = self._settings.openrouter_api_key
-        if key is None or not key.get_secret_value():
-            logger.info("No OPENROUTER_API_KEY — skipping AI analysis")
+        if not self._providers:
+            logger.info("No OPENROUTER_API_KEY or GEMINI_API_KEY — skipping AI analysis")
             return [None] * len(jobs)
         logger.info("Running AI analysis on %d jobs", len(jobs))
         slots = asyncio.Semaphore(self._settings.ai_concurrency)
-        results = await asyncio.gather(
-            *(self._analyze_one(job, key.get_secret_value(), slots) for job in jobs), return_exceptions=True
-        )
+        results = await asyncio.gather(*(self._analyze_one(job, slots) for job in jobs), return_exceptions=True)
         return [r if isinstance(r, AIAnalysis) else None for r in results]
+
+    async def _analyze_one(self, job: JobPosting, slots: asyncio.Semaphore) -> AIAnalysis | None:
+        async with slots:
+            try:
+                # One deadline for the whole fallback chain keeps the request under API Gateway's 30 s limit
+                async with asyncio.timeout(self._settings.ai_timeout_ms / 1000):
+                    for provider in self._providers:
+                        content = await self._complete(provider, job)
+                        if content is not None:
+                            return parse_ai_response(content, model=provider.model)
+            except TimeoutError:
+                logger.error("AI analysis ran out of time for %r", job.title)
+        return None
+
+    async def _complete(self, provider: AIProvider, job: JobPosting) -> str | None:
+        settings = self._settings
+        for attempt in range(1, provider.max_attempts + 1):
+            if attempt > 1:
+                await asyncio.sleep(settings.ai_retry_delay_ms / 1000)
+            try:
+                # httpx's timeout applies per read; this caps the whole call, including a slowly trickling response
+                async with asyncio.timeout(provider.timeout_s):
+                    response = await self._http.post(
+                        provider.url,
+                        headers={"Authorization": f"Bearer {provider.api_key}"},
+                        json={
+                            "model": provider.model,
+                            "max_tokens": settings.ai_max_tokens + provider.reasoning_tokens,
+                            "temperature": settings.ai_temperature,
+                            **provider.extra_body,
+                            "messages": [
+                                {"role": "system", "content": SYSTEM_PROMPT},
+                                {"role": "user", "content": build_user_prompt(job)},
+                            ],
+                        },
+                        timeout=provider.timeout_s,
+                    )
+            except (TimeoutError, httpx.TimeoutException):
+                logger.error(
+                    "%s timed out for %r (attempt %d/%d)", provider.name, job.title, attempt, provider.max_attempts
+                )
+                continue
+            except httpx.HTTPError as exc:
+                logger.error("%s error for %r: %s", provider.name, job.title, type(exc).__name__)
+                continue
+
+            if response.is_error:
+                logger.error(
+                    "%s returned HTTP %s for %r (attempt %d/%d)",
+                    provider.name,
+                    response.status_code,
+                    job.title,
+                    attempt,
+                    provider.max_attempts,
+                )
+                if response.status_code in RETRYABLE_STATUSES:
+                    continue
+                return None
+
+            try:
+                content = response.json()["choices"][0]["message"]["content"]
+            except (ValueError, KeyError, IndexError, TypeError):
+                content = None
+            if isinstance(content, str) and content:
+                return content
+            logger.error("%s returned empty content for %r", provider.name, job.title)
+            return None
+        return None
