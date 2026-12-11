@@ -7,8 +7,8 @@ for a short analysis of the best ones, and stores everything in PostgreSQL behin
 
 The scoring and AI logic were first written in TypeScript inside the scraper
 (`jobs-scraper-ai`, Vercel functions). This project rewrites that logic in Python as a
-separate service. The TypeScript scraper will collect jobs and send them here, and a React dashboard will read
-the results.
+separate service. The TypeScript scraper collects jobs and sends them here, and a Next.js dashboard
+(`jobs-dashboard`) reads the results.
 
 ## Live demo
 
@@ -27,7 +27,7 @@ flowchart LR
     API --> SC[core/scoring<br/>keyword tiers, bonuses, penalties]
     API --> AI[core/ai<br/>OpenRouter → Gemini, top N only]
     API --> DB[(PostgreSQL)]
-    UI[React dashboard] -- "GET /api/jobs<br/>PATCH /api/jobs/:id" --> API
+    UI[jobs-dashboard<br/>Next.js] -- "GET /api/jobs, /api/stats<br/>PATCH /api/jobs/:id" --> API
 ```
 
 | Layer | Path | Responsibility |
@@ -82,8 +82,10 @@ Every `/api` endpoint requires the `X-API-Key` header. Interactive docs: `http:/
 | GET | `/health` | no | API, database and AI status (503 when the DB is down) |
 | POST | `/api/analyze` | key | Analyze one job. 201 when new, 200 when it was already stored |
 | POST | `/api/analyze/batch` | key | Analyze 1–100 jobs. AI runs only on the top 5 |
-| GET | `/api/jobs` | key | List analyzed jobs, ordered by score |
+| GET | `/api/jobs` | key | List analyzed jobs, by score or newest first |
+| GET | `/api/jobs/{id}` | key | Get one job (404 when the id is unknown) |
 | PATCH | `/api/jobs/{id}` | key | Update the status: `new`, `applied` or `ignored` |
+| GET | `/api/stats` | key | Counts for the dashboard: totals, status, market, rejection reasons, jobs per week |
 
 ### Analyze one job
 
@@ -151,7 +153,35 @@ curl -H "X-API-Key: $API_KEY" \
 ```
 
 Query params: `market` (`brazil` | `international`), `min_score`, `status`, `include_rejected` (default
-`false`), `limit` (1–100, default 50), `offset`. Returns `{"total", "limit", "offset", "items"}`.
+`false`), `sort` (`score`, the default, or `recent`), `limit` (1–100, default 50), `offset`.
+Returns `{"total", "limit", "offset", "items"}`.
+
+### Get one job
+
+```bash
+curl -H "X-API-Key: $API_KEY" http://127.0.0.1:8000/api/jobs/<id>
+```
+
+### Stats
+
+```bash
+curl -H "X-API-Key: $API_KEY" "http://127.0.0.1:8000/api/stats?weeks=8"
+```
+
+```json
+{
+  "total": 42,
+  "qualified": 30,
+  "ai_analyzed": 12,
+  "by_status": {"new": 25, "applied": 4, "ignored": 1},
+  "by_market": {"brazil": 28, "international": 2},
+  "rejected_by_reason": {"no_keywords": 5, "below_min_score": 7},
+  "per_week": [{"week": "2026-12-07", "received": 42, "qualified": 30}]
+}
+```
+
+`by_status` and `by_market` count qualified jobs only. `per_week` lists the last `weeks` weeks (1–52, default 8)
+that have jobs, oldest first; a week starts on Monday (UTC).
 
 ### Update status
 
@@ -291,12 +321,7 @@ deploying the code that needs it.
 
 ## Next steps
 
-- **Connect the TS scraper:** in `jobs-scraper-ai/api/collect.ts`, POST the normalized jobs to
-  `/api/analyze/batch` instead of scoring them locally, and use the returned scores and AI analysis for Discord.
-  Mapping from the scraper's `StoredJob`: `id` → `external_id` (omit it when the scraper generated a random
-  fallback), `postedAt` → `posted_at`, omit `salary` when it is empty or `"Not listed"`, and drop `applicants`,
-  `scrapedAt` and `searchQuery`.
-- **Secrets in SSM Parameter Store or Secrets Manager** instead of Lambda env vars, rate limiting at API
-  Gateway, and migrations run from CI.
-- **React dashboard:** list and filter jobs from `GET /api/jobs`, show the score breakdown and AI analysis, and
-  mark jobs as applied or ignored with `PATCH /api/jobs/{id}`.
+- **Dashboard (`jobs-dashboard`):** a Next.js app on Vercel that lists and filters jobs, shows the score
+  breakdown and AI analysis, and marks jobs as applied or ignored. It calls this API from the server, so the
+  API key never reaches the browser.
+- **Secrets in SSM Parameter Store or Secrets Manager** instead of Lambda env vars, and migrations run from CI.

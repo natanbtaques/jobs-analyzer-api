@@ -7,6 +7,7 @@ JobTrack = Literal["frontend", "backend", "fullstack"]
 MatchLocation = Literal["title", "description"]
 RejectionReason = Literal["no_keywords", "below_min_score"]
 JobStatus = Literal["new", "applied", "ignored"]
+JobSort = Literal["score", "recent"]
 
 
 @dataclass(slots=True)

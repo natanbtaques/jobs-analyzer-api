@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -126,6 +127,8 @@ async def test_long_description_is_truncated(client: httpx.AsyncClient, auth: di
 @pytest.mark.parametrize("headers", [{}, {"X-API-Key": "wrong"}])
 async def test_api_endpoints_require_api_key(client: httpx.AsyncClient, headers: dict[str, str]) -> None:
     assert (await client.get("/api/jobs", headers=headers)).status_code == 401
+    assert (await client.get(f"/api/jobs/{uuid.uuid4()}", headers=headers)).status_code == 401
+    assert (await client.get("/api/stats", headers=headers)).status_code == 401
     assert (await client.post("/api/analyze", json=PLENO_JOB, headers=headers)).status_code == 401
     assert (await client.post("/api/analyze/batch", json={"jobs": [PLENO_JOB]}, headers=headers)).status_code == 401
     patch = await client.patch(f"/api/jobs/{uuid.uuid4()}", json={"status": "applied"}, headers=headers)
@@ -267,12 +270,69 @@ async def test_list_filters_and_pagination(client: httpx.AsyncClient, auth: dict
 
 
 @pytest.mark.parametrize(
-    "params", [{"limit": 0}, {"limit": 101}, {"offset": -1}, {"market": "mars"}, {"status": "done"}]
+    "params",
+    [{"limit": 0}, {"limit": 101}, {"offset": -1}, {"market": "mars"}, {"status": "done"}, {"sort": "random"}],
 )
 async def test_list_rejects_invalid_params(
     client: httpx.AsyncClient, auth: dict[str, str], params: dict[str, Any]
 ) -> None:
     assert (await client.get("/api/jobs", params=params, headers=auth)).status_code == 422
+
+
+async def test_sort_recent_lists_newest_first(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    first = (await client.post("/api/analyze", json=pleno(1), headers=auth)).json()
+    second = (await client.post("/api/analyze", json=pleno(2, description="Remoto. React."), headers=auth)).json()
+    assert first["score"] > second["score"]
+
+    by_score = (await client.get("/api/jobs", headers=auth)).json()
+    assert [i["id"] for i in by_score["items"]] == [first["id"], second["id"]]
+    recent = (await client.get("/api/jobs", params={"sort": "recent"}, headers=auth)).json()
+    assert [i["id"] for i in recent["items"]] == [second["id"], first["id"]]
+
+
+async def test_get_one_job(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    created = (await client.post("/api/analyze", json=PLENO_JOB, headers=auth)).json()
+    response = await client.get(f"/api/jobs/{created['id']}", headers=auth)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == created["id"]
+    assert body["breakdown"]["keywords"]
+    assert "duplicate" not in body
+
+    assert (await client.get(f"/api/jobs/{uuid.uuid4()}", headers=auth)).status_code == 404
+    assert (await client.get("/api/jobs/123", headers=auth)).status_code == 422
+
+
+async def test_stats_on_empty_database(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    body = (await client.get("/api/stats", headers=auth)).json()
+    assert body == {
+        "total": 0,
+        "qualified": 0,
+        "ai_analyzed": 0,
+        "by_status": {"new": 0, "applied": 0, "ignored": 0},
+        "by_market": {"brazil": 0, "international": 0},
+        "rejected_by_reason": {"no_keywords": 0, "below_min_score": 0},
+        "per_week": [],
+    }
+
+
+async def test_stats_counts_jobs(client: httpx.AsyncClient, auth: dict[str, str]) -> None:
+    results = await seed(client, auth)
+    await client.patch(f"/api/jobs/{results[0]['id']}", json={"status": "applied"}, headers=auth)
+
+    body = (await client.get("/api/stats", headers=auth)).json()
+    assert (body["total"], body["qualified"], body["ai_analyzed"]) == (4, 3, 3)
+    assert body["by_status"] == {"new": 2, "applied": 1, "ignored": 0}
+    assert body["by_market"] == {"brazil": 2, "international": 1}
+    assert body["rejected_by_reason"] == {"no_keywords": 0, "below_min_score": 1}
+    today = datetime.now(UTC).date()
+    monday = (today - timedelta(days=today.weekday())).isoformat()
+    assert body["per_week"] == [{"week": monday, "received": 4, "qualified": 3}]
+
+
+@pytest.mark.parametrize("weeks", [0, 53])
+async def test_stats_rejects_invalid_weeks(client: httpx.AsyncClient, auth: dict[str, str], weeks: int) -> None:
+    assert (await client.get("/api/stats", params={"weeks": weeks}, headers=auth)).status_code == 422
 
 
 async def test_patch_updates_status(client: httpx.AsyncClient, auth: dict[str, str]) -> None:

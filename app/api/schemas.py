@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, UrlConstraints
@@ -127,6 +127,26 @@ class JobListOut(BaseModel):
     limit: int
     offset: int
     items: list[JobOut]
+
+
+class WeekCountOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    week: date = Field(description="Monday that starts the week (UTC)")
+    received: int = Field(description="Jobs stored that week, rejected included")
+    qualified: int
+
+
+class StatsOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    total: int = Field(description="Every stored job, rejected included")
+    qualified: int
+    ai_analyzed: int = Field(description="Jobs with an AI analysis")
+    by_status: dict[JobStatus, int] = Field(description="Qualified jobs per status")
+    by_market: dict[Market, int] = Field(description="Qualified jobs per market")
+    rejected_by_reason: dict[RejectionReason, int] = Field(description="Rejected jobs per reason")
+    per_week: list[WeekCountOut] = Field(description="Weeks with at least one job, oldest first")
 
 
 class HealthOut(BaseModel):
