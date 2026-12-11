@@ -80,7 +80,7 @@ class AIAnalysisOut(BaseModel):
     role: str
     fit: str
     flags: str
-    model: str = Field(description="OpenRouter model that wrote the analysis")
+    model: str = Field(description="Model that wrote the analysis (OpenRouter or Gemini)")
 
 
 class JobOut(BaseModel):
